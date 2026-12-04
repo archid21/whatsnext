@@ -41,3 +41,4 @@ Dates are UTC. This list is the current set of decisions for whatsnext. Earlier 
 | 0035 | 2026-11-20T23:43Z | Handoff from a saved transcript: whatsnext prepares the input and writes the note, the caller's own model reads it | accepted (user) | [ADR-0035](ADR-0035-handoff-from-transcript.md) |
 | 0036 | 2026-11-21 | A settled list: choices already made, copied from the handoff by code, so later sessions do not reopen them | accepted | [ADR-0036](ADR-0036-settled-list.md) |
 | 0037 | 2026-12-04 | An approvals block in the handoff note: what the agent may do, must ask about and must never do, as links to where the rule lives | accepted | [ADR-0037](ADR-0037-approvals-block.md) |
+| 0038 | 2026-12-04 | A not-checked list and a trust order at the end of the handoff note's State section | accepted | [ADR-0038](ADR-0038-not-checked-and-trust-order.md) |
