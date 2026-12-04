@@ -602,12 +602,21 @@ def handle_event(event, data, agent=None):
     elif event == "stop":
         if agent == "codex":
             codex_stop(root, effective, data)
+        gwwrapup.APPROVAL_WARNINGS[:] = []
         try:
             if gwwrapup.settle(root, effective, data, agent):
                 observe(root, agent or "claude-code", "handoff", "observed", "handoff recorded at Stop")
         except Exception:  # recording a wrap-up must never break the agent's session
             pass
         out = drift_output(gwdrift.check(root, effective, data), agent)
+        if gwwrapup.APPROVAL_WARNINGS:  # ADR-0037: shown to the person, never blocks the turn
+            text = " ".join(gwwrapup.APPROVAL_WARNINGS)
+            if out:  # keep the drift note too
+                try:
+                    text = json.loads(out)["systemMessage"] + " " + text
+                except (ValueError, KeyError, TypeError):
+                    pass
+            out = json.dumps({"systemMessage": text if text.startswith("whatsnext:") else "whatsnext: " + text}) + "\n"
     if event in FACT_EVENTS:
         try:
             gwjournal.record(root, effective, event, data, agent)

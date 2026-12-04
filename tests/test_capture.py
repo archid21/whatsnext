@@ -128,10 +128,18 @@ class CaptureTests(StatusBase):
                 self.assertIn("- **Status:** %s\n" % text, self.get(rel))
                 self.assertIn("- **Plan:** %s (%s)\n" % (rel, text), self.get(STATUS + "/P-13.md"))
                 before = self.get(rel)
-                other = "unapproved" if status == "approved" else "approved"
-                r = self.capture("--status", other)
-                self.assertEqual((r.returncode, r.stdout.strip()), (0, "%s is already %s; unchanged." % (rel, text)))
-                self.assertEqual(self.get(rel), before)
+                if status == "approved":  # an approved plan never goes back to unapproved
+                    r = self.capture("--status", "unapproved")
+                    self.assertEqual((r.returncode, r.stdout.strip()), (0, "%s is already %s; unchanged." % (rel, text)))
+                    self.assertEqual(self.get(rel), before)
+                else:  # a later explicit approval replaces the hook's mark and says so
+                    r = self.capture("--status", "approved")
+                    self.assertEqual((r.returncode, r.stdout.strip()), (0, "%s: approved" % rel))
+                    after = self.get(rel)
+                    self.assertIn("- **Status:** approved\n- **Approved after use:** ", after)
+                    self.assertIn("- **Plan:** %s (approved)\n" % rel, self.get(STATUS + "/P-13.md"))
+                    r = self.capture("--status", "approved")
+                    self.assertEqual(r.stdout.strip(), "%s is already approved; unchanged." % rel)
                 os.remove(self.p(rel))
 
     def test_named_task_and_file_option(self):

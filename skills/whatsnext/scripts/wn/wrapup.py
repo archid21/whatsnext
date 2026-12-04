@@ -43,6 +43,7 @@ LINE_SECTIONS = (
     ("Blockers", ("Open questions and blockers", "Open questions"), 300),
 )
 MAX_SETTLED_CHARS = 400  # the `## Settled` section (ADR-0036); not in the `/compact` line: SETTLED.md carries it
+MAX_APPROVALS_CHARS = 500  # the `## Approvals` section (ADR-0037); not in the `/compact` line
 LINE_SHRINK = ("Dead ends", "Blockers", "Decisions", "Goal")
 LINE_MIN_SLOT = 20
 BODY_ORDER = ("Next action", "Constraints", "Goal", "Decisions", "Dead ends", "Open questions and blockers",
@@ -399,6 +400,13 @@ SETTLED_INSTRUCTION = (
     "The source is the ADR path or a handoff note path. Only new facts, not ones already in docs/project/SETTLED.md; "
     "`none` when nothing new. At most %d characters." % MAX_SETTLED_CHARS)
 
+APPROVALS_INSTRUCTION = (
+    "10. `## Approvals`: what the user has approved, one line each: `- can: <text>` (do without asking), "
+    "`- ask: <text>` (ask first, name the exact action) or `- limit: <text> \u2014 because <reason>` (never do; the reason is required). "
+    "Link, do not copy: when a rule is already in AGENTS.md, CLAUDE.md, an ADR or docs/project/SETTLED.md, write only "
+    "`- <kind>: see <repo-relative path>`. Write full text only for an approval made in this session that is recorded nowhere else. "
+    "Never invent a rule. `none` when nothing. At most %d characters." % MAX_APPROVALS_CHARS)
+
 HOOKLESS = "none"  # the agent name for the instructions tier: no hooks run (ADR-0027)
 
 
@@ -422,7 +430,7 @@ def instructions(root, effective, now=None, session_id=None, agent=None):
                      "fold those lines into the note, then delete that section from the progress file." % (task.id, task.rel))
     lines += [
         "",
-        "Write the file as a `# Handoff` title, then these five header lines exactly as shown, then these nine `##` sections, in this order. Short lines, plain words, no filler:",
+        "Write the file as a `# Handoff` title, then these five header lines exactly as shown, then these ten `##` sections, in this order. Short lines, plain words, no filler:",
         "Session: %s" % (session_id if isinstance(session_id, str) and session_id.strip() else "unknown"),
         "Task: %s" % (task.id if task is not None else "none"),
         "Written: %s" % utc,
@@ -438,6 +446,7 @@ def instructions(root, effective, now=None, session_id=None, agent=None):
         "7. `## Open questions and blockers`: what the user still has to answer, what blocks the work, and work the user asked for that is not done; `none` when nothing. At most 300 characters.",
         "8. `## Dead ends`: approaches tried and dropped, one line each with the reason it was dropped; `none` when nothing. At most 300 characters.",
         SETTLED_INSTRUCTION,
+        APPROVALS_INSTRUCTION,
         "",
         "Write exact values, not descriptions of them: file paths, ids, versions, URLs, commands and error text as they appear. "
         "Use only facts from this session and the repository; mark a guess as a guess. Never write secrets. Do not commit.",
@@ -587,6 +596,9 @@ def begin(root, effective, data, agent=None):
     return instructions(root, effective, session_id=data.get("session_id"), agent=agent)
 
 
+APPROVAL_WARNINGS = []  # ADR-0037: the warnings `settle` found in the note's `## Approvals`; the Stop hook shows them
+
+
 def settle(root, effective, data, agent=None):
     """At Stop: when a wrap-up was requested in this session and the handoff was written since, record it.
     Returns True when recorded. The request marker is always removed."""
@@ -634,6 +646,11 @@ def settle(root, effective, data, agent=None):
         from . import settled as gwsettled
         gwsettled.copy_from_handoff(root, handoff)
     except Exception:  # the settled list is a help; recording the wrap-up is what matters
+        pass
+    try:
+        from . import approvals as gwapprovals
+        APPROVAL_WARNINGS[:] = gwapprovals.check_handoff(root, handoff)
+    except Exception:  # the check is a help; recording the wrap-up is what matters
         pass
     if task is not None:
         copy_next_action(root, folder, task, handoff)
