@@ -1,6 +1,17 @@
 # Changelog
 
-Release notes for whatsnext, newest first. The latest release, 0.7.0, is in the [README](README.md#new-in-070).
+Release notes for whatsnext, newest first. The latest release, 0.8.0, is in the [README](README.md#new-in-080).
+
+## New in 0.7.0
+
+Agents remember what was settled, talk to each other, and run ready items side by side.
+
+- **Settled list:** wrap-up adds a `## Settled` section: approaches dropped, tools to use, and behavior that is expected. whatsnext copies new lines into `docs/project/SETTLED.md` without duplicates, and the resume note shows them ([ADR-0036](docs/decisions/ADR-0036-settled-list.md)).
+- **Handoff from a transcript:** `handoff from-transcript <file.jsonl> --prepare` prints a helper prompt with the trimmed chat and repo facts; `--write` checks the helper's note and saves it as the handoff. whatsnext makes no model call ([ADR-0035](docs/decisions/ADR-0035-handoff-from-transcript.md)).
+- **Agent messages:** `message send`, `list`, `answer` and `close` pass questions and notes between agents through the shared git folder. A message is data, never permission ([ADR-0034](docs/decisions/ADR-0034-agent-messages.md)).
+- **Plan side panel:** in Claude Code, a pane shows open items, the active item and claims. `status --json` adds `open`, `claims` and `messages` ([ADR-0033](docs/decisions/ADR-0033-plan-side-panel.md)).
+- **Run ready items in parallel:** one session per ready item, each claimed first and in its own worktree, up to `plan.fanOutCap` (default 4). Merging stays with you ([ADR-0032](docs/decisions/ADR-0032-fan-out-ready-items.md)).
+- **MCP server:** `whatsnext mcp` serves `status`, `next`, `start`, `done` and `wrap_up` over stdio for agents with no shell.
 
 ## New in 0.6.0
 

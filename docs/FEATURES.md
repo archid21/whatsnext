@@ -2,7 +2,7 @@
 
 Every whatsnext feature: what it is, how it works and what it gives you.
 
-Current release: 0.7.0
+Current release: 0.8.0
 
 **Since** is the release that added the feature. `Unreleased` means it is on `main` but not in a release yet.
 
@@ -68,6 +68,9 @@ Current release: 0.7.0
 | Takeover is not plan approval | When a plan was only shown, `status` and the resume note say to ask before running its steps. | A new agent does not run a plan you never approved. | 0.5 |
 | Handoff checks | Wrap-up ends State with `Check:` lines (HEAD, branch, clean, or `run` a command). `status` re-checks the git facts: VERIFIED, STALE or BROKEN. `run` checks need `handoff verify --run-checks`. | A resume shows at once when the note is out of date. | 0.6 |
 | Settled list | Wrap-up adds a `## Settled` section; new lines (dropped, use, expected) go to `docs/project/SETTLED.md` without duplicates, each with its source. The resume note shows them. See ADR-0036. | Later sessions do not retry a dropped approach or chase expected behavior. | 0.7 |
+| Approvals block | Wrap-up adds a `## Approvals` section of `can`, `ask` and `limit` lines; a rule kept elsewhere is a link. Warnings for a limit with no reason, a copied rule and a broken link. The resume note shows only `ask` and `limit` lines. See ADR-0037. | The next agent knows what needs your OK without a stale copy of your rules. | 0.8 |
+| Not checked and trust order | `## State` may end with `Not checked:` lines and a `Trust order:` line; a warning when a claim is both checked and not checked; the resume note shows up to 3. See ADR-0038. | The next agent does not treat a guess as a fact. | 0.8 |
+| Late plan approval | `progress capture --status approved` replaces a "used without approval" mark and records `Approved after use:`. See ADR-0006. | Your OK is recorded even when the hook marked the plan first. | 0.8 |
 | Handoff from a transcript | `handoff from-transcript <file.jsonl> --prepare` prints a helper prompt with the trimmed chat and repo facts; `--write` checks the note and saves it as the handoff. No model call inside whatsnext. See ADR-0035. | A handoff for a session that ended without a wrap-up. | 0.7 |
 
 ## Progress and history
