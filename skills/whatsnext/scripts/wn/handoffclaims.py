@@ -11,6 +11,8 @@ from . import packet as gwpacket
 from . import status as gwstatus
 
 CHECK_RE = re.compile(r"^check\s*:\s*(.+?)\s*$", re.IGNORECASE)
+NOT_CHECKED_RE = re.compile(r"^not\s+checked\s*:\s*(.+?)\s*$", re.IGNORECASE)  # ADR-0038
+TRUST_RE = re.compile(r"^trust\s+order\s*:\s*(.+?)\s*$", re.IGNORECASE)  # ADR-0038
 HEAD_RE = re.compile(r"^head\s*==\s*([0-9a-fA-F]{4,40})$", re.IGNORECASE)
 BRANCH_RE = re.compile(r"^branch\s*==\s*(\S+)$", re.IGNORECASE)
 CLEAN_RE = re.compile(r"^clean$", re.IGNORECASE)
@@ -20,18 +22,61 @@ BROKEN_CODES = (126, 127)
 VERIFIED, STALE, BROKEN, NOT_RUN = "VERIFIED", "STALE", "BROKEN", "not run"
 
 
-def checks(body):
-    """Every `Check:` line in the note's State section, outside code fences and not indented."""
-    section = gwstatus.get_section(body.split("\n"), "State")
+def state_lines(body, regex):
+    """The text of every State-section line that `regex` matches, outside code fences and not indented."""
+    section = gwstatus.get_section((body or "").split("\n"), "State")
     found, fenced = [], False
     for line in section.split("\n"):
         if line.lstrip().startswith(("```", "~~~")):
             fenced = not fenced
             continue
-        m = None if fenced else CHECK_RE.match(line)
+        m = None if fenced else regex.match(line)
         if m:
             found.append(m.group(1).strip())
     return found
+
+
+def checks(body):
+    """Every `Check:` line in the note's State section, outside code fences and not indented."""
+    return state_lines(body, CHECK_RE)
+
+
+def not_checked(body):
+    """Every `Not checked: <claim>` line of the State section (ADR-0038): a claim stated but not verified."""
+    return state_lines(body, NOT_CHECKED_RE)
+
+
+def trust_orders(body):
+    """Every `Trust order: <source> > <source> > ...` line of the State section (ADR-0038); one is expected."""
+    return state_lines(body, TRUST_RE)
+
+
+def norm(text):
+    """The key two claims are compared by: lower case, white space collapsed."""
+    return " ".join(text.lower().split())
+
+
+def claim_warnings(body):
+    """Warnings about the `Not checked:` and `Trust order:` lines (ADR-0038). Never blocks, never rewrites the note."""
+    warnings = []
+    done = {norm(t) for t in checks(body)}
+    for claim in not_checked(body):
+        if norm(claim) in done:
+            warnings.append("A `Not checked:` claim is also a `Check:` line (%s): a claim is checked or not checked, not both."
+                            % gwpacket.clip(gwpacket.clean(claim), 80))
+    orders = trust_orders(body)
+    if len(orders) > 1:
+        warnings.append("The State section has %d `Trust order:` lines: keep one." % len(orders))
+    return warnings
+
+
+def check_handoff_claims(handoff):
+    """`claim_warnings` for the note file; never raises (a check is a help, the wrap-up is what matters)."""
+    try:
+        with open(handoff, encoding="utf-8", errors="replace") as f:
+            return claim_warnings(f.read())
+    except (OSError, ValueError):
+        return []
 
 
 def run_commands(body):

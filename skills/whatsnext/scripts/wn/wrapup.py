@@ -439,7 +439,7 @@ def instructions(root, effective, now=None, session_id=None, agent=None):
         "",
         "1. `## Goal`: what the work is for, one or two lines (at most 200 characters).",
         "2. `## Next action`: the exact next step, one or two lines, with the command to run. Then a line `Verify: <the command or check that proves it worked>`, then a line `If it fails: <what to check or try next>`. Write paths relative to the repository root; never an absolute path, a home folder or the plugin's script path, because this file is committed and shared. At most 400 characters in all.",
-        "3. `## State`: begin with `State on %s (Pacific): ` then where the work stands and what was last checked, with its result. End the section with `Check:` lines, one fact each, in these forms only: `Check: HEAD == <short sha>`, `Check: branch == <name>`, `Check: clean`, and ``Check: run `<command>` `` for a claim a command proves (for example that the tests pass). The next session re-checks them (ADR-0030)." % local,
+        "3. `## State`: begin with `State on %s (Pacific): ` then where the work stands and what was last checked, with its result. End the section with `Check:` lines, one fact each, in these forms only: `Check: HEAD == <short sha>`, `Check: branch == <name>`, `Check: clean`, and ``Check: run `<command>` `` for a claim a command proves (for example that the tests pass). The next session re-checks them (ADR-0030). After them, optionally: `Not checked: <claim>` lines, one claim each, for something you stated but did not verify, and one `Trust order: <source> > <source> > ...` line naming which source wins when sources conflict (for example live state > newest records > older docs). Never put a claim in both `Check:` and `Not checked:`." % local,
         "4. `## What changed`: files and commits since the last handoff, one line each (at most 5 lines).",
         "5. `## Decisions`: what was decided and where it is recorded (ADR path); for a decision with no ADR, give the reason in a few words; `none` when nothing was. At most 400 characters.",
         "6. `## Constraints`: what the next session must keep: scope limits, files not to touch, the user's rules for this work, and the user's corrections to you in their own words; `none` when nothing. At most 600 characters.",
@@ -651,6 +651,11 @@ def settle(root, effective, data, agent=None):
         from . import approvals as gwapprovals
         APPROVAL_WARNINGS[:] = gwapprovals.check_handoff(root, handoff)
     except Exception:  # the check is a help; recording the wrap-up is what matters
+        pass
+    try:  # ADR-0038: the same channel carries the Not checked and Trust order warnings
+        from . import handoffclaims as gwhandoffclaims
+        APPROVAL_WARNINGS.extend(gwhandoffclaims.check_handoff_claims(handoff))
+    except Exception:
         pass
     if task is not None:
         copy_next_action(root, folder, task, handoff)

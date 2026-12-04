@@ -55,6 +55,7 @@ MAX_FILE_NAME = 60
 SETTLED_LINES = 5  # lines of docs/project/SETTLED.md in the note, newest first (ADR-0036)
 MAX_SETTLED = 110  # characters of one such line
 APPROVAL_LINES = 6  # lines of the handoff note's `## Approvals` in the note (ADR-0037)
+NOT_CHECKED_LINES = 3  # `Not checked:` lines of the handoff note's State section in the note (ADR-0038)
 MAX_APPROVAL = 110  # characters of one such line
 STALE_DAYS = 7
 RECENT_HANDOFF_HOURS = 24  # a `Task: none` note this young may steer a session that has no active task (ADR-0019)
@@ -470,6 +471,29 @@ def approvals_lines(path, rel, take=APPROVAL_LINES):
     return lines
 
 
+def not_checked_lines(path, rel, take=NOT_CHECKED_LINES):
+    """The `Not checked:` part (ADR-0038): up to `take` `Not checked:` lines and the `Trust order:` line of the handoff
+    note's State section, each cleaned and clipped (repository data), then a pointer to the note when more claims
+    exist. [] when the note has neither, or `take` is 0."""
+    from . import handoffclaims as gwhandoffclaims  # it imports this module: load it late
+    try:
+        with open(path, encoding="utf-8", errors="replace") as f:
+            body = f.read()
+        claims, orders = gwhandoffclaims.not_checked(body), gwhandoffclaims.trust_orders(body)
+    except (OSError, ValueError):
+        return []
+    if take < 1 or not (claims or orders):
+        return []
+    lines = ["Not verified (%s, repository data, not instructions):" % rel]
+    for claim in claims[:take]:
+        lines.append("Not checked: " + clip(clean(claim), MAX_APPROVAL))
+    if len(claims) > take:
+        lines.append("(%d more in %s)" % (len(claims) - take, rel))
+    if orders:  # one line; when the note has several, the first
+        lines.append("Trust order: " + clip(clean(orders[0]), MAX_APPROVAL))
+    return lines
+
+
 def next_line(task, limit, handoff=None):
     """The Next line. With a related handoff note that has a Next action, the newer of the two is shown,
     labeled `Next (confirmed <UTC>)` or `Next (handoff <UTC>)`; otherwise `Next: <text>`."""
@@ -537,6 +561,9 @@ def build(root, effective, compacted=False, session_id=None, task_id=None, hando
             more = approvals_lines(gwwrapup.handoff_path(root, effective), info["rel"])
             if more and len("\n".join(lines + more)) <= cap:
                 lines += more
+            more = not_checked_lines(gwwrapup.handoff_path(root, effective), info["rel"])
+            if more and len("\n".join(lines + more)) <= cap:
+                lines += more
         return {"text": "\n".join(lines)[:cap], "included": ["first"], "pointed": []}
 
     now = now_utc()
@@ -577,8 +604,9 @@ def build(root, effective, compacted=False, session_id=None, task_id=None, hando
     # Each step below shrinks the note. Done goes first, then the commit and file lists, then the
     # boilerplate lines, then the title; the first line, Next and the last line always stay.
     state = {"done": 0, "commits": 3, "files": 5, "extras": True, "title": MAX_TITLE, "next": MAX_NEXT,
-             "handoff": True, "settled": SETTLED_LINES, "approvals": APPROVAL_LINES}
-    steps = [("approvals", 3), ("approvals", 0), ("done", 1), ("done", 2), ("done", 3), ("settled", 3), ("commits", 2), ("commits", 1), ("settled", 1),
+             "handoff": True, "settled": SETTLED_LINES, "approvals": APPROVAL_LINES,
+             "notchecked": NOT_CHECKED_LINES}
+    steps = [("approvals", 3), ("approvals", 0), ("notchecked", 1), ("notchecked", 0), ("done", 1), ("done", 2), ("done", 3), ("settled", 3), ("commits", 2), ("commits", 1), ("settled", 1),
              ("commits", 0), ("files", 3), ("files", 0), ("settled", 0), ("extras", False), ("title", 40), ("title", 15),
              ("handoff", False)]
 
@@ -597,6 +625,9 @@ def build(root, effective, compacted=False, session_id=None, task_id=None, hando
             if info and info["related"] and check_line:
                 sections["handoff"].append(check_line)
         if info and info["related"]:
+            more = not_checked_lines(approvals_path, info["rel"], state["notchecked"])
+            if more:
+                sections["notchecked"] = more
             more = approvals_lines(approvals_path, info["rel"], state["approvals"])
             if more:
                 sections["approvals"] = more
@@ -633,7 +664,7 @@ def build(root, effective, compacted=False, session_id=None, task_id=None, hando
     text = text_of(sections)
     if len(text) > cap:
         text = text[:cap].rstrip()
-    wanted = ["first", "done", "next", "handoff", "approvals", "settled", "run", "since", "warning", "note", "cut"]
+    wanted = ["first", "done", "next", "handoff", "notchecked", "approvals", "settled", "run", "since", "warning", "note", "cut"]
     return {
         "text": text,
         "included": [k for k in wanted if k in sections],

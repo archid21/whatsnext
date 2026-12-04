@@ -269,7 +269,7 @@ def prompt(now=None):
         "",
         "1. `## Goal`: what the work is for, one or two lines (at most %d characters)." % CAPS["Goal"],
         "2. `## Next action`: the exact next step, one or two lines, with the command to run. Then a line `Verify: <the command or check that proves it worked>`, then a line `If it fails: <what to check or try next>`. Write paths relative to the repository root; never an absolute path or a home folder. At most %d characters in all." % CAPS["Next action"],
-        "3. `## State`: begin with `State on %s (Pacific): ` then where the work stands and what was last checked, with its result. End the section with `Check:` lines, one fact each, in these forms only: `Check: HEAD == <short sha>`, `Check: branch == <name>`, `Check: clean`, and ``Check: run `<command>` `` for a claim a command proves. Write the `Check:` lines from the GIT SNAPSHOT, not from the chat: the chat may be hours old." % local,
+        "3. `## State`: begin with `State on %s (Pacific): ` then where the work stands and what was last checked, with its result. End the section with `Check:` lines, one fact each, in these forms only: `Check: HEAD == <short sha>`, `Check: branch == <name>`, `Check: clean`, and ``Check: run `<command>` `` for a claim a command proves. Write the `Check:` lines from the GIT SNAPSHOT, not from the chat: the chat may be hours old. After them, optionally: `Not checked: <claim>` lines, one claim each, for something the chat stated that nobody verified, and one `Trust order: <source> > <source> > ...` line naming which source wins when sources conflict (for example live state > newest records > older docs). Never put a claim in both `Check:` and `Not checked:`." % local,
         "4. `## What changed`: files and commits since the last handoff, one line each (at most 5 lines).",
         "5. `## Decisions`: what was decided and where it is recorded (ADR path); for a decision with no ADR, give the reason in a few words; `none` when nothing was. At most %d characters." % CAPS["Decisions"],
         "6. `## Constraints`: what the next session must keep: scope limits, files not to touch, the rules in AGENTS.md that apply, and every rule or correction the user gave in the chat, in their own words; `none` when nothing. At most %d characters." % CAPS["Constraints"],
@@ -419,6 +419,8 @@ def write(args, root, effective):
     if added:
         print("Added %d line%s to %s." % (added, "" if added == 1 else "s", gwsettled.SETTLED_PATH))
     for warning in gwapprovals.check_note(root, note):
+        print(warning)
+    for warning in gwhandoffclaims.claim_warnings(note):  # ADR-0038
         print(warning)
     results = gwhandoffclaims.check_all(root, note)  # no run function: a `Check: run` command is never run here
     if results:
