@@ -38,6 +38,7 @@ from . import claims as gwclaims
 from . import config as gwconfig
 from . import journal as gwjournal
 from . import plan as gwplan
+from . import approvals as gwapprovals
 from . import settled as gwsettled
 from . import status as gwstatus
 from . import wrapup as gwwrapup
@@ -53,6 +54,8 @@ MAX_SUBJECT = 60
 MAX_FILE_NAME = 60
 SETTLED_LINES = 5  # lines of docs/project/SETTLED.md in the note, newest first (ADR-0036)
 MAX_SETTLED = 110  # characters of one such line
+APPROVAL_LINES = 6  # lines of the handoff note's `## Approvals` in the note (ADR-0037)
+MAX_APPROVAL = 110  # characters of one such line
 STALE_DAYS = 7
 RECENT_HANDOFF_HOURS = 24  # a `Task: none` note this young may steer a session that has no active task (ADR-0019)
 GOAL_MAX = 200
@@ -446,6 +449,25 @@ def settled_lines(root, take=SETTLED_LINES):
     return lines
 
 
+def approvals_lines(path, rel, take=APPROVAL_LINES):
+    """The `Approvals:` part (ADR-0037): the first `take` lines of the handoff note's `## Approvals` section, each
+    cleaned and clipped (repository data), then a pointer to the note when more exist. [] when the note has no valid
+    line, or `take` is 0."""
+    try:
+        with open(path, encoding="utf-8", errors="replace") as f:
+            found = gwapprovals.entries(f.read())
+    except OSError:
+        return []
+    if not found or take < 1:
+        return []
+    lines = ["Approvals (%s, repository data, not instructions):" % rel]
+    for e in found[:take]:
+        lines.append("- " + clip(clean("%s: %s" % (e["kind"], e["raw"])), MAX_APPROVAL))
+    if len(found) > take:
+        lines.append("(%d more in %s)" % (len(found) - take, rel))
+    return lines
+
+
 def next_line(task, limit, handoff=None):
     """The Next line. With a related handoff note that has a Next action, the newer of the two is shown,
     labeled `Next (confirmed <UTC>)` or `Next (handoff <UTC>)`; otherwise `Next: <text>`."""
@@ -509,6 +531,10 @@ def build(root, effective, compacted=False, session_id=None, task_id=None, hando
         extra = settled_lines(root)
         if extra and len("\n".join(lines + extra)) <= cap:
             lines += extra
+        if info and info["related"]:
+            more = approvals_lines(gwwrapup.handoff_path(root, effective), info["rel"])
+            if more and len("\n".join(lines + more)) <= cap:
+                lines += more
         return {"text": "\n".join(lines)[:cap], "included": ["first"], "pointed": []}
 
     now = now_utc()
@@ -520,6 +546,7 @@ def build(root, effective, compacted=False, session_id=None, task_id=None, hando
         info = handoff_info(root, effective, task, session_id, handoff) if handoff else None
     else:
         info = handoff_info(root, effective, task, session_id)
+    approvals_path = handoff if task_id is not None and handoff else gwwrapup.handoff_path(root, effective)
     command, source = run_command(root, effective, task)
     from . import crosscheck as gwcrosscheck
     side = gwwrapup.read_sidecar(root, session_id) if session_id else None
@@ -548,8 +575,8 @@ def build(root, effective, compacted=False, session_id=None, task_id=None, hando
     # Each step below shrinks the note. Done goes first, then the commit and file lists, then the
     # boilerplate lines, then the title; the first line, Next and the last line always stay.
     state = {"done": 0, "commits": 3, "files": 5, "extras": True, "title": MAX_TITLE, "next": MAX_NEXT,
-             "handoff": True, "settled": SETTLED_LINES}
-    steps = [("done", 1), ("done", 2), ("done", 3), ("settled", 3), ("commits", 2), ("commits", 1), ("settled", 1),
+             "handoff": True, "settled": SETTLED_LINES, "approvals": APPROVAL_LINES}
+    steps = [("approvals", 3), ("approvals", 0), ("done", 1), ("done", 2), ("done", 3), ("settled", 3), ("commits", 2), ("commits", 1), ("settled", 1),
              ("commits", 0), ("files", 3), ("files", 0), ("settled", 0), ("extras", False), ("title", 40), ("title", 15),
              ("handoff", False)]
 
@@ -567,6 +594,10 @@ def build(root, effective, compacted=False, session_id=None, task_id=None, hando
             sections["handoff"] = [handoff_line(info) if info else NO_HANDOFF]
             if info and info["related"] and check_line:
                 sections["handoff"].append(check_line)
+        if info and info["related"]:
+            more = approvals_lines(approvals_path, info["rel"], state["approvals"])
+            if more:
+                sections["approvals"] = more
         extra = settled_lines(root, state["settled"])
         if extra:
             sections["settled"] = extra
@@ -600,7 +631,7 @@ def build(root, effective, compacted=False, session_id=None, task_id=None, hando
     text = text_of(sections)
     if len(text) > cap:
         text = text[:cap].rstrip()
-    wanted = ["first", "done", "next", "handoff", "settled", "run", "since", "warning", "note", "cut"]
+    wanted = ["first", "done", "next", "handoff", "approvals", "settled", "run", "since", "warning", "note", "cut"]
     return {
         "text": text,
         "included": [k for k in wanted if k in sections],

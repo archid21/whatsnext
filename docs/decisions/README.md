@@ -40,3 +40,4 @@ Dates are UTC. This list is the current set of decisions for whatsnext. Earlier 
 | 0034 | 2026-11-20T21:06Z | Agent-to-agent messages: one file per message in the shared git folder, addressed to an item, an agent or the user | accepted (user) | [ADR-0034](ADR-0034-agent-messages.md) |
 | 0035 | 2026-11-20T23:43Z | Handoff from a saved transcript: whatsnext prepares the input and writes the note, the caller's own model reads it | accepted (user) | [ADR-0035](ADR-0035-handoff-from-transcript.md) |
 | 0036 | 2026-11-21 | A settled list: choices already made, copied from the handoff by code, so later sessions do not reopen them | accepted | [ADR-0036](ADR-0036-settled-list.md) |
+| 0037 | 2026-12-04 | An approvals block in the handoff note: what the agent may do, must ask about and must never do, as links to where the rule lives | accepted | [ADR-0037](ADR-0037-approvals-block.md) |

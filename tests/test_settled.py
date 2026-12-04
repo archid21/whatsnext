@@ -105,7 +105,7 @@ class LinkGuardTests(unittest.TestCase):
 class InstructionTests(SettledBase):
     def test_wrap_up_instructions_ask_for_a_settled_section(self):
         out = self.prompt("wrap up")
-        self.assertIn("these nine `##` sections", out)
+        self.assertIn("these ten `##` sections", out)
         self.assertIn("9. `## Settled`", out)
         self.assertIn("At most %d characters" % wnwrapup.MAX_SETTLED_CHARS, out)
 
