@@ -21,3 +21,7 @@ An approved plan is the record of what the person agreed to. Storing it unchange
 
 - A plan written as prose splits into poor steps.
 - Stored plans are copied as written; the person should read them before a push.
+
+## Amendment, 2026-12-04
+
+`progress capture --status approved` now also replaces "used without approval". The UserPromptSubmit hook marks a shown plan on the next prompt outside plan mode, and that prompt is often the user's OK, so the approval could never be recorded. The plan file keeps a `- **Approved after use:** <UTC>` line under Status, so the late approval stays visible. An approved plan still never goes back to unapproved. Accepted by the user, 2026-12-04.

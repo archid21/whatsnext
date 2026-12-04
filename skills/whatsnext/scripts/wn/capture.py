@@ -286,7 +286,10 @@ def capture_status(root, effective, task, args):
         print("no captured plan for %s. Capture one first: `progress capture %s --status shown`." % (task.id, task.id),
               file=sys.stderr)
         return 1
-    if current != STATUS_TEXT["shown"]:
+    # An explicit approval replaces the hook's "used without approval" mark: the hook marks the plan on the very
+    # prompt that gives the OK, so without this the user's approval could never be recorded (ADR-0006).
+    late = current == STATUS_TEXT["unapproved"] and args.status == "approved"
+    if current != STATUS_TEXT["shown"] and not late:
         print("%s is already %s; unchanged." % (rel, current or "marked"))
         return 0
     lines = read_lines(path)
@@ -295,6 +298,8 @@ def capture_status(root, effective, task, args):
         print("%s has no Status field; unchanged." % rel, file=sys.stderr)
         return 1
     lines[i] = "- **Status:** %s" % STATUS_TEXT[args.status]
+    if late:
+        lines.insert(i + 1, "- **Approved after use:** %s" % now_utc().strftime("%Y-%m-%dT%H:%MZ"))
     gwstatus.write_text(path, "\n".join(lines), warn=False)
     write_progress(task, rel, args.status)
     print("%s: %s" % (rel, STATUS_TEXT[args.status]))
