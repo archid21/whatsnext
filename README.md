@@ -4,7 +4,7 @@
 
 ![A new Claude Code session: the user asks "what's next?" and Claude replies with what is done and the next step](docs/media/whats-next.gif)
 
-[![version 0.8.0](https://img.shields.io/badge/version-0.8.0-blue)](#new-in-080)
+[![version 0.8.1](https://img.shields.io/badge/version-0.8.1-blue)](#new-in-080)
 [![license MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 ![python 3.9+](https://img.shields.io/badge/python-3.9%2B-blue)
 ![dependencies: none, standard library only](https://img.shields.io/badge/dependencies-none%20(standard%20library)-brightgreen)

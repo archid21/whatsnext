@@ -2,7 +2,7 @@
 
 Every whatsnext feature: what it is, how it works and what it gives you.
 
-Current release: 0.8.0
+Current release: 0.8.1
 
 **Since** is the release that added the feature. `Unreleased` means it is on `main` but not in a release yet.
 
