@@ -53,6 +53,12 @@ class SessionStartTests(HookBase):
                                                 "Type `what's next?` for details.")
         self.assertNotIn("\n", data["systemMessage"])
 
+    def test_banner_skips_the_colon_inside_a_confirmed_time(self):
+        text = "Task: P-3\nNext (confirmed 2026-12-08T19:30Z): Wire the login form\n"
+        data = json.loads(wnhook.claude_session_start(text, None))
+        self.assertEqual(data["systemMessage"], "whatsnext: resume note loaded. Next: Wire the login form "
+                                                "Type `what's next?` for details.")
+
     def test_banner_without_a_next_line_and_codex_stays_plain_text(self):  # P-41
         r = self.gw(["hook", "session-start", "--agent", "claude-code"], stdin=json.dumps({"source": "startup"}))
         data = json.loads(r.stdout)

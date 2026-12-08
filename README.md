@@ -2,6 +2,8 @@
 
 **One plan, one next step, for every coding agent.**
 
+![A new Claude Code session: the user asks "what's next?" and Claude replies with what is done and the next step](docs/media/whats-next.gif)
+
 [![version 0.8.0](https://img.shields.io/badge/version-0.8.0-blue)](#new-in-080)
 [![license MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 ![python 3.9+](https://img.shields.io/badge/python-3.9%2B-blue)
@@ -38,6 +40,8 @@ Codex: from a checkout, run `python3 skills/whatsnext/scripts/whatsnext.py insta
 1. Say **"set up whatsnext in this repo"** and make a plan.
 2. Work. Say **"wrap up"** before you step away or clear the chat.
 3. Come back and say **"what's next?"**. You pick up where you left off.
+
+![The user says "wrap up" and Claude saves the handoff note for the next session](docs/media/wrap-up.gif)
 
 When an item is finished, say **"mark P-13 done"**. It is ticked only if its test command passes.
 

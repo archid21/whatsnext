@@ -306,7 +306,7 @@ def gemini_context(text, event):
     return json.dumps({"hookSpecificOutput": {"hookEventName": event, "additionalContext": text}}) + "\n" if text else ""
 
 
-NEXT_LINE_RE = re.compile(r"^Next[^:\n]*:\s*(.+)$", re.M)
+NEXT_LINE_RE = re.compile(r"^Next[^\n]*?:\s+(.+)$", re.M)  # `:\s+` skips the colon in a time such as 19:30Z
 BANNER_NEXT_CAP = 110
 
 

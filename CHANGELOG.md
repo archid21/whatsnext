@@ -2,6 +2,11 @@
 
 Release notes for whatsnext, newest first. The latest release, 0.8.0, is in the [README](README.md#new-in-080).
 
+## Unreleased
+
+- **Fix:** the Claude Code start-up line no longer cuts the next action at the time stamp (it showed `Next: 30Z): ...` for a confirmed next action).
+- **README:** two real Claude Code sessions as GIFs ("what's next?" and "wrap up"), made from `docs/media/*.tape`.
+
 ## New in 0.7.0
 
 Agents remember what was settled, talk to each other, and run ready items side by side.
