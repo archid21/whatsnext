@@ -237,6 +237,8 @@ class Ctx(object):
         self.folder = gwstatus.status_folder(root, effective)
         self.stale_after = effective.get("plan.staleAfter")
         self.now = now_utc()
+        self._bookkeeping = None
+        self._commits_since = {}  # verified commit -> code commits after it, or None
 
     @classmethod
     def load(cls, cwd=None):
@@ -245,15 +247,19 @@ class Ctx(object):
 
     def bookkeeping(self):
         """Paths whatsnext itself writes (the plan, the progress folder, `.whatsnext/`, the handoff note and its
-        `handoffs/` archive), as git prints them. A wrap-up between `plan test` and `plan done` keeps the run reusable."""
+        `handoffs/` archive), as git prints them. A wrap-up between `plan test` and `plan done` keeps the run reusable.
+        Worked out once per Ctx: every done item needs it."""
+        if self._bookkeeping is not None:
+            return self._bookkeeping
         code, out = gwstatus.git(self.root, "rev-parse", "--show-prefix")
         prefix = out.strip() if code == 0 else ""
         handoff = gwwrapup.handoff_path(self.root, self.effective)
-        return (gwjournal.rel_path(self.root, prefix, self.plan_path),
-                gwjournal.rel_path(self.root, prefix, handoff),
-                gwjournal.rel_path(self.root, prefix, os.path.join(os.path.dirname(handoff), gwwrapup.ARCHIVE_DIR)) + "/",
-                gwjournal.rel_path(self.root, prefix, self.folder) + "/",
-                gwjournal.rel_path(self.root, prefix, os.path.join(self.root, gwjournal.SESSIONS_DIR)) + "/")
+        self._bookkeeping = (gwjournal.rel_path(self.root, prefix, self.plan_path),
+                             gwjournal.rel_path(self.root, prefix, handoff),
+                             gwjournal.rel_path(self.root, prefix, os.path.join(os.path.dirname(handoff), gwwrapup.ARCHIVE_DIR)) + "/",
+                             gwjournal.rel_path(self.root, prefix, self.folder) + "/",
+                             gwjournal.rel_path(self.root, prefix, os.path.join(self.root, gwjournal.SESSIONS_DIR)) + "/")
+        return self._bookkeeping
 
     def code_state(self):
         """(short commit, 8-character hash of the code) now, or None outside git. The hash covers the content of
@@ -299,17 +305,23 @@ class Ctx(object):
         self._fingerprint = None
         return self.fingerprint()
 
-    def verify_drift(self, evidence):
+    def commits_since(self, commit):
+        """How many commits after `commit` changed the code, or None. One git call per commit, kept for this Ctx."""
+        if commit not in self._commits_since:
+            code, out = gwstatus.git(self.root, "rev-list", "--count", "--end-of-options", commit + "..HEAD", "--", ".",
+                                     *[":(exclude)" + s.rstrip("/") for s in self.bookkeeping()])
+            self._commits_since[commit] = int(out.strip()) if code == 0 and out.strip().isdigit() else None
+        return self._commits_since[commit]
+
+    def verify_drift(self, evidence, count_commits=True):
         """A short phrase when the code has changed since `plan done --verify` proved an item, else None.
-        Evidence with no recorded state (an older item, or one verified outside git) is never flagged."""
+        Evidence with no recorded state (an older item, or one verified outside git) is never flagged.
+        `count_commits=False` leaves out the number, so no git call is made per item."""
         m = STATE_RE.search(evidence or "")
         now = self.code_state() if m and is_verified(evidence) else None
         if not m or now is None or now[1] == m.group(2):
             return None
-        skip = self.bookkeeping()
-        code, out = gwstatus.git(self.root, "rev-list", "--count", "--end-of-options", m.group(1) + "..HEAD", "--", ".",
-                                 *[":(exclude)" + s.rstrip("/") for s in skip])
-        n = int(out.strip()) if code == 0 and out.strip().isdigit() else None
+        n = self.commits_since(m.group(1)) if count_commits else None
         since = " (%d commit%s)" % (n, "" if n == 1 else "s") if n else ""
         return "verified at %s, and the code has changed since%s" % (m.group(1), since)
 
@@ -322,11 +334,12 @@ class Ctx(object):
     def tasks(self):
         return {t.id: t for t in gwstatus.load_tasks(self.root, self.folder)}
 
-    def views(self, items=None):
+    def views(self, items=None, count_commits=True):
+        """One view per item. `count_commits=False` skips the counts in `verified_stale` (see verify_drift)."""
         items = self.items() if items is None else items
         tasks, claim_map = self.tasks(), gwclaims.read_all(self.root, siblings=True)
         open_ids = {it.id for it in self.items() if not it.checked}
-        out = [self.view(it, tasks.get(it.id), claim_map.get(it.id)) for it in items]
+        out = [self.view(it, tasks.get(it.id), claim_map.get(it.id), count_commits) for it in items]
         for view, it in zip(out, items):  # P-13: the ids this item waits for that are still open
             view["suggest"] = it.suggest
             view["review"] = it.review
@@ -334,7 +347,7 @@ class Ctx(object):
             view["blocked_on"] = [i for i in it.blocked_by if i in open_ids and i != it.id]
         return out
 
-    def view(self, item, task, claim):
+    def view(self, item, task, claim, count_commits=True):
         stale, idle = False, None
         if item.checked:
             status = "done"
@@ -361,7 +374,7 @@ class Ctx(object):
         return {"id": item.id, "title": item.title, "section": item.section, "status": status,
                 "done_means": item.done_means, "evidence": item.evidence,
                 "verified": is_verified(item.evidence) if item.checked else None,
-                "verified_stale": self.verify_drift(item.evidence) if item.checked else None,
+                "verified_stale": self.verify_drift(item.evidence, count_commits) if item.checked else None,
                 "stale": stale, "claim": info}
 
     def emit(self, event, payload):
@@ -414,7 +427,7 @@ def cmd_list(ctx, args):
         else:
             print(no_plan(ctx))
         return 0
-    views = ctx.views()
+    views = ctx.views(count_commits=args.json)  # only the JSON shows `verified_stale`
     if args.json:
         print(json.dumps({"items": views}, indent=2))
         return 0
@@ -596,7 +609,7 @@ def cmd_next(ctx, args):
             print(no_plan(ctx))
             print_handoff(handoff_block(ctx))
         return 0
-    views = ctx.views()
+    views = ctx.views(count_commits=False)  # done items are not shown
     active = current_work(ctx, views)
     found = candidates([v for v in views if not active or v["id"] != active["id"]], args.limit)
     if active:
@@ -635,8 +648,8 @@ def cmd_next(ctx, args):
     return 0
 
 
-def check(ctx):
-    """(errors, warnings) for the plan file."""
+def check(ctx, count_commits=True):
+    """(errors, warnings) for the plan file. `count_commits=False` leaves the counts out of the drift warnings."""
     items = ctx.items()
     errors, warnings = [], []
     seen = {}
@@ -648,7 +661,7 @@ def check(ctx):
     for it in items:
         if it.checked and not it.evidence:
             warnings.append("%s is checked without evidence (%s)." % (it.id, UNVERIFIED))
-        drift = ctx.verify_drift(it.evidence) if it.checked else None
+        drift = ctx.verify_drift(it.evidence, count_commits) if it.checked else None
         if drift:
             warnings.append("%s was %s. Run its verify again." % (it.id, drift))
         if not it.checked and not it.done_means:
@@ -1265,7 +1278,7 @@ def cmd_review(ctx, args):
     to open (ADR-0022). Run it only after the person said so in chat."""
     if not ctx.has_plan():
         return fail(no_plan(ctx))
-    views = {v["id"]: v for v in ctx.views()}
+    views = {v["id"]: v for v in ctx.views(count_commits=False)}
     view = views.get(args.id)
     if view is None:
         return fail("No item %s in %s." % (args.id, ctx.plan_rel))

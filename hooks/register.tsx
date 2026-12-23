@@ -3,7 +3,7 @@ import type { EngineInterface, Register } from 'claude-code'
 import { BAND_FIRST, CONTINUE, COPIED_TOAST, COPY_FAILED, promptLine, terminalLine, writtenSince } from './newchat'
 import { IDLE_MS, WRAP_UP, minTokens, saveTipKind, skipReason, type IdleFacts } from './idle'
 import { ME, REPOS, SHARED_PATH, askText, blockedByClaim, parseShared, readStarCheck, reposToAsk, type Shared } from './star'
-import { PANE, PANE_COMMAND, PANE_TITLE, panelRows, parseStatus, statusText, type PlanStatus } from './panel'
+import { PANE, PANE_COMMAND, PANE_TITLE, activeText, attentionText, paneView, parseStatus, type PlanStatus } from './panel'
 import { GUIDE, TIPS, loadState, markSeen, nextTip, restartTips, stopTips, type Tip } from './tips'
 
 // whatsnext tips band (P-36). One tip shows above the prompt, with Next tip and Stop tips.
@@ -253,9 +253,18 @@ async function idleFacts($: EngineInterface): Promise<IdleFacts> {
 }
 
 // Plan side panel (P-70, ADR-0033). The module keeps the last `status --json` and redraws the pane at session start and
-// at each main-thread turn end. When the pane is not placed (narrow terminal, no surface) one status-line entry stands in.
+// at each main-thread turn end. When the pane is not placed (narrow terminal, no surface) one line stands in (ADR-0039):
+// the active item, dim, in the terminal's status line; a stale claim or an open message as the plugin's status text.
 let planStatus: PlanStatus | undefined
 let paneShown = false
+let isTerminal = false
+
+function showPlanLine($: EngineInterface) {
+  const attention = attentionText(planStatus)
+  // Outside the terminal there is no StatusLine to draw on, so the active item goes in the status text too.
+  const line = isTerminal ? attention : [activeText(planStatus), attention].filter(Boolean).join(' · ') || undefined
+  $.ui.status(paneShown ? undefined : line)
+}
 
 async function refreshPlan($: EngineInterface) {
   try {
@@ -268,7 +277,7 @@ async function refreshPlan($: EngineInterface) {
   } catch {
     // keep the last status: the panel must never break the session
   }
-  $.ui.status(paneShown ? undefined : statusText(planStatus))
+  showPlanLine($)
   $.ui.invalidate('ui.render')
 }
 
@@ -279,7 +288,25 @@ async function openPlan($: EngineInterface) {
   } catch {
     paneShown = false
   }
-  $.ui.status(paneShown ? undefined : statusText(planStatus))
+  showPlanLine($)
+}
+
+// A pane button says the words for the person, so the agent runs its normal flow and asks what it always asks. The press
+// is theirs (`consent`). When the words cannot be sent, a toast names what to type.
+async function say($: EngineInterface, text: string, label: string) {
+  try {
+    await $.prompt.submit({ text, asUser: true, consent: `Pressed ${label} in the plan pane` })
+  } catch {
+    $.ui.toast(`Could not send it. Type: ${text}`)
+  }
+}
+
+// As in idleWrapUp: this module's own `prompt.submit` hook does not see this `wrap up`, so the band is armed here.
+async function sayWrapUp($: EngineInterface) {
+  disarmIdle()
+  wrapAskedAt = await $.clock.now()
+  wrapByRightsize = false
+  await say($, WRAP_UP, 'Wrap up')
 }
 
 // Run one whatsnext hook command and read its one JSON line. undefined on any failure.
@@ -523,7 +550,8 @@ export const register: Register = on => {
     await $.command.register({ name: PANE_COMMAND, description: 'Show the whatsnext plan beside the chat' })
     await noteInstalled($)
     const started = await next(e)
-    await refreshPlan($)
+    isTerminal = e.surface === 'terminal'
+    void refreshPlan($) // the session does not wait for it
     void openPlan($)
 
     return started
@@ -545,18 +573,91 @@ export const register: Register = on => {
     await refreshPlan($)
     await openPlan($)
 
-    return { text: paneShown ? 'Plan pane opened.' : `The window is too narrow for the plan pane. ${statusText(planStatus) ?? ''}`.trim() }
+    return { text: paneShown ? 'Plan pane opened.' : `The window is too narrow for the plan pane. ${activeText(planStatus) ?? 'No active item.'}` }
   })
 
   on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e) => {
-    const { Box, Text } = $.ui.resolve(e)
-    const rows = panelRows(planStatus, e.props?.bodyColumns ?? 40, Math.max(3, (e.props?.scroll?.bodyRows ?? 20)))
+    const { Box, Button, Progress, Text } = $.ui.resolve(e)
+    if (!planStatus) return <Text dimColor>No plan status yet.</Text>
+    // The desktop app's minimized pane: one line, and nothing to press.
+    if (e.props.placement === 'widget') return <Text wrap="truncate-end">{activeText(planStatus) ?? 'No active item'}</Text>
+    const view = paneView(planStatus, Math.max(3, e.props.scroll?.bodyRows ?? 20))
+    const active = view.active
+    const start = view.start
 
     return (
-      <Box flexDirection="column">
-        {rows.map(r => <Text bold={r.bold} dimColor={r.dim}>{r.text}</Text>)}
+      <Box flexDirection="column" gap={1}>
+        {active ? (
+          <Box flexDirection="column">
+            <Text weight="bold" maxLines={2}>{active.id}  {active.title}</Text>
+            {active.holder ? (
+              <Text wrap="truncate-end" dimColor={!active.isStale} color={active.isStale ? 'warning' : undefined}>
+                {active.isStale ? 'stale · ' : ''}{active.holder}
+              </Text>
+            ) : null}
+            {active.steps ? (
+              <Progress label="Steps" value={active.steps.done} max={active.steps.total} valueText={active.steps.text} />
+            ) : null}
+            {active.next ? <Text maxLines={3}>Next: {active.next}</Text> : null}
+            {active.blockers ? <Text color="warning" maxLines={2}>Blocker: {active.blockers}</Text> : null}
+          </Box>
+        ) : (
+          <Text dimColor>{view.empty ?? 'No active item'}</Text>
+        )}
+        <Box gap={1} flexWrap="wrap">
+          {active ? (
+            <Button
+              key="plan-done"
+              label="Verify and mark done"
+              variant={active.steps && active.steps.done < active.steps.total ? 'secondary' : 'primary'}
+              onPress={() => say($, `mark ${active.id} done`, 'Verify and mark done')}
+            />
+          ) : null}
+          {start ? (
+            <Button
+              key="plan-start"
+              label={`Start ${start}`}
+              variant="primary"
+              onPress={() => say($, `start ${start}`, `Start ${start}`)}
+            />
+          ) : null}
+          <Button
+            key="plan-wrap-up"
+            label="Wrap up"
+            onPress={() => sayWrapUp($)}
+          />
+        </Box>
+        {view.messages.length > 0 ? (
+          <Box flexDirection="column">
+            {view.messages.map(text => <Text weight="bold" wrap="truncate-end">{text}</Text>)}
+          </Box>
+        ) : null}
+        {view.working.length > 0 ? (
+          <Box flexDirection="column">
+            <Text dimColor>{active ? 'Also working' : 'Working now'}</Text>
+            {view.working.map(w => (
+              <Text wrap="truncate-end" color={w.isStale ? 'warning' : undefined}>{w.id}  {[w.who, w.note].filter(Boolean).join(' · ')}</Text>
+            ))}
+          </Box>
+        ) : null}
+        {view.groups.map(g => (
+          <Box flexDirection="column">
+            <Text dimColor>{g.name} {g.count}</Text>
+            {g.rows.map(r => <Text wrap="truncate-end" dimColor={g.name === 'Blocked' || g.name === 'Later'}>{r.id}  {r.text}</Text>)}
+            {g.count > g.rows.length ? <Text dimColor>… {g.count - g.rows.length} more</Text> : null}
+          </Box>
+        ))}
       </Box>
     )
+  })
+
+  // The terminal's status line, when the pane is not placed: the active item, dim, under what the person's own command
+  // prints there. A plugin's status text would draw it as a warning.
+  on('ui.render', { component: 'StatusLine' }, async ($, e, next) => {
+    const line = paneShown ? undefined : activeText(planStatus)
+    if (!line || e.props.isManaged) return next(e)
+
+    return next({ ...e, props: { ...e.props, text: [e.props.text, `whatsnext: ${line}`].filter(Boolean).join('\n') } })
   })
 
   on('command.run', { command: 'whatsnext-tips' }, async ($, e, next) => {
@@ -641,7 +742,7 @@ export const register: Register = on => {
           <Text>{BAND_FIRST}</Text>
           <Text>{isTerminal ? terminalLine() : promptLine()}</Text>
           {copyFailed && !isTerminal ? <Text>{COPY_FAILED}</Text> : null}
-          <Box>
+          <Box gap={1}>
             <Button
               key="compact-here"
               label="Compact and continue here"
@@ -667,8 +768,8 @@ export const register: Register = on => {
       const note = drift
 
       return (
-        <Box>
-          <Text>{note.text} </Text>
+        <Box gap={1}>
+          <Text>{note.text}</Text>
           <Button
             key="drift-add"
             label={`Add to ${note.item}`}
@@ -694,9 +795,9 @@ export const register: Register = on => {
     const tip = current
     if (tip.action === 'star') {
       return (
-        <Box>
+        <Box gap={1}>
           <Text>
-            {starRepos && starRepos.length > 0 ? askText(starRepos) : tip.text} <Text dimColor>{tip.link}</Text>{' '}
+            {starRepos && starRepos.length > 0 ? askText(starRepos) : tip.text} <Text dimColor>{tip.link}</Text>
           </Text>
           <Button
             key="star"
@@ -713,9 +814,9 @@ export const register: Register = on => {
     }
     if (tip.action === 'turn-on-idle') {
       return (
-        <Box>
+        <Box gap={1}>
           <Text>
-            {tip.text} <Text dimColor>{tip.link}</Text>{' '}
+            {tip.text} <Text dimColor>{tip.link}</Text>
           </Text>
           <Button
             key="turn-on"
@@ -732,9 +833,9 @@ export const register: Register = on => {
     }
 
     return (
-      <Box>
+      <Box gap={1}>
         <Text>
-          {tip.text} <Text dimColor>{tip.link}</Text>{' '}
+          {tip.text} <Text dimColor>{tip.link}</Text>
         </Text>
         <Button
           key="next"

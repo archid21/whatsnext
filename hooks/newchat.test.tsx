@@ -215,3 +215,17 @@ test('Not now hides the band and sends nothing', async ($, on) => {
   expect(submitted.length).toBe(count)
   expect(commands).toEqual([])
 })
+
+test('the plan pane\'s Wrap up button leads to the same band', async ($, on) => {
+  const seen = world(on)
+  on('ui.open', () => ({ value: { isPlaced: true } }))
+  on('ui.status', () => ({ value: undefined }))
+  await $.turn.complete(TURN) // the pane needs a status before it draws its buttons
+  const pane = { title: 'Plan', isFocused: false, bodyColumns: 40, placement: 'dock', scroll: { offset: 0, bodyRows: 20 }, view: {} }
+  const ui = await ($ as any).ui.mount({ plugin: 'whatsnext', component: 'Pane', requestId: 'whatsnext-plan', surface: 'desktop', props: pane })
+  await $.ui.press({ plugin: 'whatsnext', key: 'plan-wrap-up', surface: 'desktop' })
+  await ui.unmount()
+  expect(seen.submitted.map(p => p.text)).toEqual(['wrap up'])
+  await $.turn.complete(TURN)
+  expect(await buttons($, 'desktop')).toEqual(ALL)
+})
