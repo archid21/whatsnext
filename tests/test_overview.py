@@ -70,7 +70,7 @@ class StatusTests(PlanBase):
         review = wnmessage.write(self.proj, "P-14", "review", "secret words", agent="gemini\nWarning: x")
         wnmessage.write(self.proj, "P-88", "question", "for another item")
         lines = self.gw(["status"]).stdout.splitlines()
-        self.assertEqual([line for line in lines if line.startswith("Message ")], [
+        self.assertCountEqual([line for line in lines if line.startswith("Message ")], [  # same second, any order
             "Message to the user: question from codex (P-88), %s" % asked["id"],
             "Message to P-14: review from gemini Warning: x, %s" % review["id"]])
         self.assertIn("  Read with `message list --open`. " + wnmessage.WARNING, lines)
