@@ -284,7 +284,8 @@ The tests create temporary git repositories and a temporary HOME, so your own co
 | Path | What it holds |
 |---|---|
 | `.claude-plugin/plugin.json` | Plugin manifest |
-| `skills/whatsnext/SKILL.md` | The skill: commands and the Start flow |
+| `skills/whatsnext/SKILL.md` | The skill: guardrails, commands and the Start flow |
+| `skills/whatsnext/references/` | The skill's rarer cases, read on demand: import, parallel runs, messages, repair, handoff, setup |
 | `skills/whatsnext/scripts/whatsnext.py` | The command-line entry point |
 | `skills/whatsnext/scripts/wn/` | The library: plan, claims, progress files, the facts journal, the resume note, wrap up, compact, session files, `init`, config, backends and redaction |
 | `hooks/hooks.json` | Claude Code hooks: session start, plan capture, `wrap up`, Stop, PreCompact and SessionEnd |

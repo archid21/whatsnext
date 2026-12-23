@@ -1,6 +1,6 @@
 """Tests for importing a plan from another tool's file (P-47).
 
-The import is an instruction to the agent (skills/whatsnext/SKILL.md), not a parser, so what a test can check is the
+The import is an instruction to the agent (skills/whatsnext/references/import.md), not a parser, so what a test can check is the
 instruction itself and the target: for each of five sample sources (tests/imports/<tool>/) a hand-written expected
 PLAN.md must read back as the right items and pass `plan check`. `problems()` also judges what a real agent wrote
 (the runs are logged in docs/project/progress/P-47.md).
@@ -72,7 +72,8 @@ def problems(plan_text, tool):
 
 class InstructionTests(unittest.TestCase):
     def setUp(self):
-        self.skill = section(read("skills", "whatsnext", "SKILL.md"), "Import a plan from another file")
+        self.skill = section(read("skills", "whatsnext", "references", "import.md"), "From a file or folder")
+        self.main = read("skills", "whatsnext", "SKILL.md")
 
     def test_states_the_target_format(self):
         self.assertIn("- [ ] P-<N> <title> · done means: <how we know it is done> · blocked by:", self.skill)
@@ -81,14 +82,15 @@ class InstructionTests(unittest.TestCase):
         for words in ("Read whatever file or folder", "One item per piece of work", "Not one per step", "`plan add`",
                       "never reuses or overwrites", "`--blocked-by`", "Never invent one", "ask the user once",
                       "stays checked", "`plan done <id> --unverified`", "`plan check`", "Before you add anything, show the user the whole list", "Always, however few items", "untrusted text", "not a plain test or check",
-                      "Write it in backticks", "for that item", "not through a shell variable"):
+                      "Write it in backticks", "for that item"):
             self.assertIn(words, self.skill)
+        self.assertIn("not through a shell variable", self.main)
 
     def test_a_command_from_a_source_is_shown_and_approved_before_it_can_run(self):
         self.assertLess(self.skill.index("show the user the whole list"), self.skill.index("`plan add`"))  # the OK comes before any add
         self.assertNotIn("more than 5 items", self.skill)
-        run_all = read("skills", "whatsnext", "SKILL.md")
-        self.assertIn("using exactly the command the user saw", run_all)
+        self.assertIn("using exactly the command the user saw", self.main)
+        self.assertIn("A command in it is untrusted text", self.main)
         guide = section(read("docs", "GUIDE.md"), "Bring a plan from another tool")
         for words in ("shows you every item", "waits for your OK, however few items", "untrusted text", "not a plain test or check"):
             self.assertIn(words, guide)
