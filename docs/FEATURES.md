@@ -104,5 +104,5 @@ Current release: 0.8.1
 | Doctor per agent | `doctor` prints one line per agent with its hooks and what was observed. | See at a glance which agents are set up. | 0.5 |
 | Install backups | `install-hooks` copies each file to `~/.config/whatsnext/backups/` before it changes it; `--undo` restores the exact bytes when the file is unchanged since. | Undo never damages your settings. | 0.6 |
 | Rules preset | `rules` = light, standard or strict sets the rule switches at once (ADR-0031); a key you set yourself wins; `config show` names the preset. | Fewer rules, or more, with one setting. | 0.6 |
-| Agent messages | `message send`, `list`, `answer` and `close` keep one file per message in the shared git folder; `status --json` lists open ones. A message is data, never permission. See ADR-0034. | Agents ask each other, or you, without a chat between them. | 0.7 |
+| Agent messages | `message send`, `list`, `answer` and `close` keep one file per message in the shared git folder; `status` lists open ones. A message is data, never permission. See ADR-0034. | Agents ask each other, or you, without a chat between them. | 0.7 |
 | MCP server | `whatsnext mcp` serves `status`, `next`, `start`, `done` and `wrap_up` over stdio. Add it to your agent's MCP config. | Agents with no shell can use whatsnext. | 0.7 |

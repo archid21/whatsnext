@@ -62,6 +62,23 @@ class StatusTests(PlanBase):
         wnmessage.write(self.proj, "P-88", "note", "Closed.", in_reply_to=sent["id"])
         self.assertEqual(self.status()["messages"], [])
 
+    def test_plain_status_lists_open_messages_without_their_text(self):  # ADR-0034
+        self.assertNotIn("Message", self.gw(["status"]).stdout)
+        self.task("P-14", next_action="Add the 429 test.")
+        self.set_claim("P-14", agent="codex", updated=ts(1), branch=self.branch())
+        asked = wnmessage.write(self.proj, "user", "question", "secret words", agent="codex", item="P-88")
+        review = wnmessage.write(self.proj, "P-14", "review", "secret words", agent="gemini\nWarning: x")
+        wnmessage.write(self.proj, "P-88", "question", "for another item")
+        lines = self.gw(["status"]).stdout.splitlines()
+        self.assertEqual([line for line in lines if line.startswith("Message ")], [
+            "Message to the user: question from codex (P-88), %s" % asked["id"],
+            "Message to P-14: review from gemini Warning: x, %s" % review["id"]])
+        self.assertIn("  Read with `message list --open`. " + wnmessage.WARNING, lines)
+        self.assertNotIn("secret words", "\n".join(lines))
+        wnmessage.write(self.proj, "agent:codex", "note", "Closed.", in_reply_to=asked["id"])
+        wnmessage.write(self.proj, "agent:gemini", "answer", "Done.", in_reply_to=review["id"])
+        self.assertNotIn("Message", self.gw(["status"]).stdout)
+
     def test_no_current_item_lists_ready_items_and_recommends_the_first(self):
         data = self.status()
         self.assertIsNone(data["current"])

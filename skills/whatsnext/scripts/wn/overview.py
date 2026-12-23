@@ -105,6 +105,19 @@ def build(ctx, session=None, limit=READY_LIMIT):
     return out
 
 
+def message_lines(messages):
+    """One line per open message: who it is for, its kind, sender and id. Never its text (ADR-0034)."""
+    lines = []
+    for m in messages:
+        sender = m["from"] if isinstance(m.get("from"), dict) else {}
+        who = "%s%s" % (sender.get("agent") or "unknown", " (%s)" % sender["item"] if sender.get("item") else "")
+        to = "the user" if m.get("to") == "user" else m.get("to")
+        lines.append(" ".join(("Message to %s: %s from %s, %s" % (to, m.get("kind") or "note", who, m["id"])).split()))
+    if lines:
+        lines.append("  Read with `message list --open`. " + gwmessage.WARNING)
+    return lines
+
+
 def print_text(data):
     current = data["current"]
     if current:
@@ -139,6 +152,8 @@ def print_text(data):
             print("  Open questions and blockers: " + handoff["open_questions"])
     else:
         print("Handoff: none.")
+    for line in message_lines(data["messages"]):
+        print(line)
     for line in data["errors"]:
         print("Error: " + line)
     for line in data["warnings"]:
