@@ -43,3 +43,4 @@ Dates are UTC. This list is the current set of decisions for whatsnext. Earlier 
 | 0037 | 2026-12-04 | An approvals block in the handoff note: what the agent may do, must ask about and must never do, as links to where the rule lives | accepted | [ADR-0037](ADR-0037-approvals-block.md) |
 | 0038 | 2026-12-04 | A not-checked list and a trust order at the end of the handoff note's State section | accepted | [ADR-0038](ADR-0038-not-checked-and-trust-order.md) |
 | 0039 | 2026-12-23T07:58Z | The plan pane groups items by what can be done next, and its buttons say the words for the person | accepted (user) | [ADR-0039](ADR-0039-plan-pane-actions.md) |
+| 0040 | 2026-12-23T08:21Z | The skill is one short file with the guardrails first, and reference files read on demand | accepted (user) | [ADR-0040](ADR-0040-short-skill-file.md) |

@@ -78,7 +78,7 @@ A run also stops when a step needs a permission you have not given, a decision o
 | `drop P-16` | Removes it. It refuses an item in progress, or one another open item waits for. |
 | `move P-14 to Later` | Moves it to the end of that section. You can also say "before P-13" or "after P-15". |
 
-The agent asks you before it changes the plan, and uses these commands instead of editing `PLAN.md` by hand, so the line is always in the right format and an id is never reused. Run it yourself: `python3 skills/whatsnext/scripts/whatsnext.py plan add "Export CSV" --done-means "python3 -m unittest" --section Next`.
+The agent asks you before it changes the plan, and uses these commands instead of editing `PLAN.md` by hand, so the line is always in the right format and an id is never reused. Run it yourself: `python3 skills/whatsnext/scripts/whatsnext.py plan add "Export CSV" --done-means 'python3 -m unittest' --section Next`.
 
 ---
 
