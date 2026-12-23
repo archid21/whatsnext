@@ -67,7 +67,7 @@ def build(ctx, session=None, limit=READY_LIMIT):
     else:
         out["message"] = gwplan.no_plan(ctx)
         out["handoff"] = gwplan.handoff_block(ctx)
-    try:  # ADR-0034: open messages for this session's item and agent; data, never permission
+    try:  # ADR-0034: open messages for this session's item, its agent and the user; data, never permission
         # The text stays out: an agent reads it with `message list`, which carries the never-permission warning.
         out["messages"] = [{k: m.get(k) for k in ("id", "kind", "from", "to", "written", "in_reply_to")}
                            for m in gwmessage.open_for(ctx.root, session,

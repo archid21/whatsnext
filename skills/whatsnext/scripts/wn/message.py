@@ -91,8 +91,9 @@ def is_open(msg, everything):
 
 
 def for_me(msg, items, agent):
+    """Is it for this session: one of its items, its agent name, or the user, who may be reading any session?"""
     to = msg.get("to", "")
-    return to in items or to == "agent:" + agent
+    return to == "user" or to in items or to == "agent:" + agent
 
 
 def my_items(root, session, extra=()):
@@ -100,7 +101,7 @@ def my_items(root, session, extra=()):
 
 
 def open_for(root, session=None, agent=None, items=()):
-    """Open messages addressed to this session's items or this agent, oldest first."""
+    """Open messages addressed to this session's items, this agent or the user, oldest first."""
     everything = read_all(root)
     mine = my_items(root, session or gwstatus.env_session(), items)
     name = agent_name(agent)
@@ -150,7 +151,7 @@ def run(argv, cwd=None):
     c = sub.add_parser("close", help="close a message without an answer")
     c.add_argument("id")
     c.add_argument("text", nargs="?", default="Closed.")
-    ls = sub.add_parser("list", help="messages for this session (default) or all")
+    ls = sub.add_parser("list", help="messages for this session and the user (default) or all")
     ls.add_argument("--all", action="store_true", help="every message, not only this session's")
     ls.add_argument("--open", action="store_true", help="only open messages")
     for p in (s, a, c, ls):

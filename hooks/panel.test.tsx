@@ -194,6 +194,16 @@ test('an open message shows as one line with its sender and id, not its text', (
   expect(JSON.stringify(view).includes('secret words')).toBe(false)
 })
 
+test('a message to the user says it is for them, and counts as needing attention', () => {
+  const from = { agent: 'codex', item: 'P-88' }
+  const messages = [{ id: 'M-1', kind: 'question', to: 'user', from }, { id: 'M-2', kind: 'review', to: 'P-70', from }]
+  expect(words({ ...STATUS, messages }).messages).toEqual([
+    'Message for you: question from codex (P-88) · M-1',
+    'Message: review from codex (P-88) · M-2',
+  ])
+  expect(attentionText({ messages })).toBe('2 open messages')
+})
+
 test('helpers: titles, one-line texts, missing fields and lists cut to the room', () => {
   expect(shortTitle('Capture during work, not only at wrap-up (idea from gemkeeper): a hook')).toBe('Capture during work, not only at wrap-up')
   expect(shortTitle('Fix: the banner')).toBe('Fix: the banner') // too little before the colon

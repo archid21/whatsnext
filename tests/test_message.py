@@ -82,6 +82,34 @@ class MessageCommandTests(Sandbox):
         self.assertEqual([m["text"] for m in data["messages"]], ["for codex"])
         self.assertIn("never permission", data["warning"])
 
+    def texts(self, *args, agent="codex"):
+        return [m["text"] for m in json.loads(self.msg("list", "--json", *args, agent=agent).stdout)["messages"]]
+
+    def test_a_message_to_the_user_is_listed_for_every_session(self):
+        self.msg("send", "--to", "user", "--item", "P-89", "Which name do you want?")
+        self.msg("send", "--to", "agent:other", "not for the user")
+        self.msg("send", "--to", "P-1", "not for the user either")
+        for agent in ("claude-code", "codex"):
+            for args in ((), ("--open",), ("--item", "P-88")):
+                self.assertEqual(self.texts(*args, agent=agent), ["Which name do you want?"], (agent, args))
+        self.assertIn("never permission", self.msg("list", "--open").stdout)
+
+    def test_an_answered_or_closed_message_to_the_user_is_no_longer_open(self):
+        first = json.loads(self.msg("send", "--to", "user", "first", "--json").stdout)
+        second = json.loads(self.msg("send", "--to", "user", "second", "--json").stdout)
+        self.msg("answer", first["id"], "The user said: blue.")
+        self.assertEqual(self.texts("--open"), ["second"])
+        self.msg("close", second["id"])
+        self.assertEqual(self.texts("--open"), [])
+        self.assertCountEqual(self.texts(), ["first", "second"])  # still there without --open; same second, any order
+
+    def test_an_answer_to_the_user_is_listed_but_never_open(self):
+        sent = wnmessage.write(self.proj, "P-88", "question", "q?", agent="claude-code", item="not an item id")
+        reply = json.loads(self.msg("answer", sent["id"], "Yes.", "--json", agent="codex").stdout)
+        self.assertEqual(reply["to"], "user")  # no usable item to send it back to
+        self.assertEqual(self.texts(agent="claude-code"), ["Yes."])
+        self.assertEqual(self.texts("--open", agent="claude-code"), [])
+
     def test_prune_drops_old_closed_threads_only(self):
         old = datetime(2026, 1, 1, tzinfo=timezone.utc)
         q = wnmessage.write(self.proj, "P-1", "question", "old q", now=old)
