@@ -4,7 +4,7 @@
 
 ![A new Claude Code session: the user asks "what's next?" and Claude replies with what is done and the next step](docs/media/whats-next.gif)
 
-[![version 0.8.1](https://img.shields.io/badge/version-0.8.1-blue)](#new-in-080)
+[![version 0.9.0](https://img.shields.io/badge/version-0.9.0-blue)](#new-in-090)
 [![license MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 ![python 3.9+](https://img.shields.io/badge/python-3.9%2B-blue)
 ![dependencies: none, standard library only](https://img.shields.io/badge/dependencies-none%20(standard%20library)-brightgreen)
@@ -95,15 +95,19 @@ python3 skills/whatsnext/scripts/whatsnext.py plan done P-13 --verify "python3 -
 
 Every feature, how it works, its value and the release that added it: [docs/FEATURES.md](docs/FEATURES.md).
 
-## New in 0.8.0
+## New in 0.9.0
 
-Handoffs say what the next agent may do and what nobody checked. Ideas from [cold-start-brief](https://github.com/ColdBore-RD/cold-start-brief).
+Faster, easier to read, and a third of the instructions to load.
 
-- **Approvals block:** wrap-up adds a `## Approvals` section: `can`, `ask` and `limit` lines (each limit with `— because <reason>`). A rule already kept in `AGENTS.md`, `CLAUDE.md`, an ADR or `SETTLED.md` is a link (`see <path>`), not a copy. whatsnext warns when a limit has no reason, a line copies a rule instead of linking it, or a link points nowhere. The resume note shows only `ask` and `limit` lines and says they grant nothing, because a `can` line in a tracked file must not read as your permission ([ADR-0037](docs/decisions/ADR-0037-approvals-block.md)).
-- **Not checked and trust order:** the `## State` section can end with `Not checked: <claim>` lines and one `Trust order: a > b > c` line. whatsnext warns when a claim is both checked and not checked, and the resume note shows up to 3 of them ([ADR-0038](docs/decisions/ADR-0038-not-checked-and-trust-order.md)).
-- **Late plan approval:** `progress capture --status approved` now replaces the hook's "used without approval" mark, which was set by the very prompt that gave the OK. The plan file keeps an `Approved after use:` time ([ADR-0006](docs/decisions/ADR-0006-plan-capture.md)).
+- **Plan pane you can act on:** the active item with a step progress bar and its next step, then what is ready, to review, blocked and later. Buttons for Verify and mark done, Start and Wrap up say the words for you ([ADR-0039](docs/decisions/ADR-0039-plan-pane-actions.md)).
+- **Fast `status`:** the number of git calls no longer grows with the done items (339 down to 19 on whatsnext's own plan). `plan next` and `plan check` are faster too.
+- **Shorter skill:** `SKILL.md` is about 2,700 tokens, down from 7,700, with the safety rules first so a compact cannot cut them. Rare cases moved to `references/`, which the agent reads when it needs them ([ADR-0040](docs/decisions/ADR-0040-short-skill-file.md)).
+- **Quieter terminal:** with no room for the pane, the active item is a dim row in the status line. Only a stale claim or an open message shows as a warning.
+- **Messages show up:** an open message sent with `message send --to user` now appears in `status`, `message list` and the plan pane of every session. Before, only `message list --all` showed it. Plain `status` prints one line per open message, without its text, so an agent that runs only that at session start sees it too.
+- **Security:** terminal control codes in a message (its sender, item, kind or text) are removed when it is read, so they cannot reach the terminal through `status` or `message list`. A message file whose id is not its file name is skipped, so clean-up cannot delete a file outside the messages folder.
+- **Fixes:** the pane marked every open item as blocked. The skill showed a done means in double quotes, where the shell would run a backticked command while the item was added. The buttons above the prompt have a space between them, and the start-up line ends its next step with a period.
 
-Release history: [CHANGELOG.md](CHANGELOG.md) (0.7.0 back to 0.2).
+Release history: [CHANGELOG.md](CHANGELOG.md) (0.8.1 back to 0.2).
 
 ## Core usage and configuration
 
@@ -234,7 +238,7 @@ In Claude Code (terminal and desktop app only), a tip band above the prompt teac
 - **Fan-out cap:** `plan.fanOutCap` is the most ready items one fan-out starts at once, one session per item; an integer of 1 or more, default 4. Items past the cap stay in the queue. Set it with `config set --user plan.fanOutCap 3`. Ask the agent to run ready items in parallel to use it ([ADR-0032](docs/decisions/ADR-0032-fan-out-ready-items.md)).
 - **Checkpoints and rollback:** `plan start` saves the commit it began from as the local ref `refs/whatsnext/checkpoints/<id>` (and a `Checkpoint:` line in the progress file); it is never pushed. `plan rollback <id>` lists the commits and files it would undo, asks about uncommitted work (stash, commit or cancel), then asks to confirm (`--yes`). It resets an unmerged branch of its own and reverts everywhere else, never rewrites shared or merged history, never runs `git clean`, and reopens the item and releases its claim. See [ADR-0029](docs/decisions/ADR-0029-checkpoints-and-rollback.md).
 - **Plan:** list the plan items, show what is next, and start an item. Start asks a few questions first (takeover, done means, uncommitted changes, the item already in progress, and the branch). An agent does not start an item another agent has checked out.
-- **Status:** `whatsnext status` (`--json` for data) answers "what's next?" and "where did we leave off?" in one call: the current item with its step, next action and blockers; the handoff note and whether to read it first; up to 3 ready items with the recommended one; and every warning from `plan check` and stale checkouts, with verify-drift warnings folded into one line. It writes nothing.
+- **Status:** `whatsnext status` (`--json` for data) answers "what's next?" and "where did we leave off?" in one call: the current item with its step, next action and blockers; the handoff note and whether to read it first; up to 3 ready items with the recommended one; one line per open message, without its text; and every warning from `plan check` and stale checkouts, with verify-drift warnings folded into one line. It writes nothing.
 - **Check off:** `plan done <id> --verify "<cmd>"` runs the command from the project root. Exit 0 ticks the item and marks it confirmed. Any other result leaves it open and journals the last 20 output lines. `--evidence "<text>"` ticks an item that no command can check; it shows as `done*` (checked by a person, not verified).
 - **Progress:** create and stamp a progress file per task, show it, and print the resume note. Every progress file starts with `format: 2`. Its header has a Note trust mark: `confirmed`, `auto` (a model's guess) or `facts` (written by the hooks from git). `progress next <id> "<text>"` sets the Next action as confirmed. With `--auto`, a guess never replaces a confirmed Next action; it goes under `## Since wrap-up`.
 - **Facts journal:** the Stop, PreCompact and SessionEnd hooks add one line per event to `docs/project/progress/journal/<item>.md`: time, event, commit, branch, dirty file count and files changed. No model call. Per-session state lives in the git-ignored `.whatsnext/sessions/`; SessionStart removes a session's files once none has changed for 14 days ([ADR-0018](docs/decisions/ADR-0018-prune-session-files.md)).

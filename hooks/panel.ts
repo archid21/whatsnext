@@ -114,10 +114,10 @@ export function paneView(s: PlanStatus, room = 20): PaneView {
       isStale: c.stale === true,
     }))
   const messages = (s.messages ?? []).map(m => {
-    // Who sent what kind, never the text itself (ADR-0034).
+    // Who sent what kind, and whether it is for the user or for an agent; never the text itself (ADR-0034).
     const from = [m.from?.agent ?? 'unknown', m.from?.item ? `(${m.from.item})` : ''].filter(Boolean).join(' ')
 
-    return `Message: ${m.kind ?? 'note'} from ${from} · ${m.id}`
+    return `${m.to === 'user' ? 'Message for you' : 'Message'}: ${m.kind ?? 'note'} from ${from} · ${m.id}`
   })
 
   const taken = new Set([active?.id, ...working.map(w => w.id)])

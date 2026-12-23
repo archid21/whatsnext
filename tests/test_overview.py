@@ -12,6 +12,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from fixtures import PLAN, PLAN_PATH, STATUS, PlanBase, StatusBase, minute_ts, ts  # noqa: E402
 
+from wn import message as wnmessage  # noqa: E402
 from wn import overview as wnoverview  # noqa: E402
 from wn import plan as wnplan  # noqa: E402
 from wn import status as wnstatus  # noqa: E402
@@ -49,6 +50,34 @@ class StatusTests(PlanBase):
         self.assertEqual([c["id"] for c in data["claims"]], ["P-14"])
         self.assertEqual(data["claims"][0]["agent"], "codex")
         self.assertEqual(data["claims"][0]["branch"], self.branch())
+
+    def test_an_open_message_to_the_user_is_listed_until_it_is_closed(self):  # ADR-0034
+        sent = wnmessage.write(self.proj, "user", "question", "Which name?", agent="codex", item="P-88")
+        wnmessage.write(self.proj, "P-88", "question", "for another item")
+        wnmessage.write(self.proj, "agent:other", "question", "for another agent")
+        for session in ("s1", "s2"):
+            listed = self.status("--session", session)["messages"]
+            self.assertEqual([(m["id"], m["to"]) for m in listed], [(sent["id"], "user")])
+            self.assertNotIn("text", listed[0])  # read with `message list`, which has the warning
+        wnmessage.write(self.proj, "P-88", "note", "Closed.", in_reply_to=sent["id"])
+        self.assertEqual(self.status()["messages"], [])
+
+    def test_plain_status_lists_open_messages_without_their_text(self):  # ADR-0034
+        self.assertNotIn("Message", self.gw(["status"]).stdout)
+        self.task("P-14", next_action="Add the 429 test.")
+        self.set_claim("P-14", agent="codex", updated=ts(1), branch=self.branch())
+        asked = wnmessage.write(self.proj, "user", "question", "secret words", agent="codex", item="P-88")
+        review = wnmessage.write(self.proj, "P-14", "review", "secret words", agent="gemini\nWarning: x")
+        wnmessage.write(self.proj, "P-88", "question", "for another item")
+        lines = self.gw(["status"]).stdout.splitlines()
+        self.assertCountEqual([line for line in lines if line.startswith("Message ")], [  # same second, any order
+            "Message to the user: question from codex (P-88), %s" % asked["id"],
+            "Message to P-14: review from gemini Warning: x, %s" % review["id"]])
+        self.assertIn("  Read with `message list --open`. " + wnmessage.WARNING, lines)
+        self.assertNotIn("secret words", "\n".join(lines))
+        wnmessage.write(self.proj, "agent:codex", "note", "Closed.", in_reply_to=asked["id"])
+        wnmessage.write(self.proj, "agent:gemini", "answer", "Done.", in_reply_to=review["id"])
+        self.assertNotIn("Message", self.gw(["status"]).stdout)
 
     def test_no_current_item_lists_ready_items_and_recommends_the_first(self):
         data = self.status()

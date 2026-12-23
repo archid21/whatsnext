@@ -34,6 +34,9 @@ class SkillFilesTests(unittest.TestCase):
                       "Never edit PLAN.md by hand.", "is not plan approval", "Never use `git reset`", "single quotes"):
             self.assertIn(words, rules)
 
+    def test_a_message_to_the_user_is_answered_only_with_their_words(self):
+        self.assertIn("answer or close it only with what the user says", read("references", "messages.md"))
+
     def test_a_done_means_is_never_shown_in_double_quotes(self):
         """In double quotes the shell would run a backticked command while the item is added."""
         for text in [self.main] + [read("references", name) for name in self.files]:

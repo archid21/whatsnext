@@ -2,7 +2,7 @@
 
 Every whatsnext feature: what it is, how it works and what it gives you.
 
-Current release: 0.8.1
+Current release: 0.9.0
 
 **Since** is the release that added the feature. `Unreleased` means it is on `main` but not in a release yet.
 
@@ -34,7 +34,7 @@ Current release: 0.8.1
 | Checkpoints and rollback | `plan start` saves the start commit; `plan rollback <id>` resets or reverts after asking and never drops uncommitted work. | An item that went wrong is undone exactly and safely, in any agent. | 0.5 |
 | Run ready items in parallel | One session per ready item, each claimed first and in its own worktree, up to `plan.fanOutCap` (default 4). Codex gets a numbered list of commands instead. See ADR-0032. | Several ready items move at once without two agents taking one item. | 0.7 |
 | Plan side panel | Claude Code only. A pane beside the chat shows open items, the active item and claims; `status --json` adds `open` and `claims`. See ADR-0033. | Who has what is always visible. | 0.7 |
-| Plan pane actions | Claude Code only. The pane shows the active item with a step progress bar and its next step, groups the rest as Ready, To review, Blocked and Later, and has buttons for Verify and mark done, Start and Wrap up. A button submits the same words you would type. See ADR-0039. | See what to do next and do it with one press. | Unreleased |
+| Plan pane actions | Claude Code only. The pane shows the active item with a step progress bar and its next step, groups the rest as Ready, To review, Blocked and Later, and has buttons for Verify and mark done, Start and Wrap up. A button submits the same words you would type. See ADR-0039. | See what to do next and do it with one press. | 0.9 |
 
 ## Check off
 
@@ -104,5 +104,5 @@ Current release: 0.8.1
 | Doctor per agent | `doctor` prints one line per agent with its hooks and what was observed. | See at a glance which agents are set up. | 0.5 |
 | Install backups | `install-hooks` copies each file to `~/.config/whatsnext/backups/` before it changes it; `--undo` restores the exact bytes when the file is unchanged since. | Undo never damages your settings. | 0.6 |
 | Rules preset | `rules` = light, standard or strict sets the rule switches at once (ADR-0031); a key you set yourself wins; `config show` names the preset. | Fewer rules, or more, with one setting. | 0.6 |
-| Agent messages | `message send`, `list`, `answer` and `close` keep one file per message in the shared git folder; `status --json` lists open ones. A message is data, never permission. See ADR-0034. | Agents ask each other, or you, without a chat between them. | 0.7 |
+| Agent messages | `message send`, `list`, `answer` and `close` keep one file per message in the shared git folder; `status` lists open ones. A message is data, never permission. See ADR-0034. | Agents ask each other, or you, without a chat between them. | 0.7 |
 | MCP server | `whatsnext mcp` serves `status`, `next`, `start`, `done` and `wrap_up` over stdio. Add it to your agent's MCP config. | Agents with no shell can use whatsnext. | 0.7 |

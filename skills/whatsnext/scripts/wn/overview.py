@@ -67,7 +67,7 @@ def build(ctx, session=None, limit=READY_LIMIT):
     else:
         out["message"] = gwplan.no_plan(ctx)
         out["handoff"] = gwplan.handoff_block(ctx)
-    try:  # ADR-0034: open messages for this session's item and agent; data, never permission
+    try:  # ADR-0034: open messages for this session's item, its agent and the user; data, never permission
         # The text stays out: an agent reads it with `message list`, which carries the never-permission warning.
         out["messages"] = [{k: m.get(k) for k in ("id", "kind", "from", "to", "written", "in_reply_to")}
                            for m in gwmessage.open_for(ctx.root, session,
@@ -105,6 +105,18 @@ def build(ctx, session=None, limit=READY_LIMIT):
     return out
 
 
+def message_lines(messages):
+    """One line per open message: who it is for, its kind, sender and id. Never its text (ADR-0034)."""
+    lines = []
+    for m in messages:
+        who = m["from"]["agent"] + (" (%s)" % m["from"]["item"] if m["from"]["item"] else "")
+        to = "the user" if m["to"] == "user" else m["to"]
+        lines.append("Message to %s: %s from %s, %s" % (to, m["kind"], who, m["id"]))
+    if lines:
+        lines.append("  Read with `message list --open`. " + gwmessage.WARNING)
+    return lines
+
+
 def print_text(data):
     current = data["current"]
     if current:
@@ -139,6 +151,8 @@ def print_text(data):
             print("  Open questions and blockers: " + handoff["open_questions"])
     else:
         print("Handoff: none.")
+    for line in message_lines(data["messages"]):
+        print(line)
     for line in data["errors"]:
         print("Error: " + line)
     for line in data["warnings"]:
