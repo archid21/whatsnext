@@ -315,8 +315,10 @@ def claude_session_start(text, result):
     (P-41), because plain stdout is shown to nobody until the model answers."""
     found = NEXT_LINE_RE.search(text)
     if found:
-        banner = "whatsnext: resume note loaded. Next: %s Type `what's next?` for details." % \
-                 gwwrapup.clip_to(" ".join(found.group(1).split()), BANNER_NEXT_CAP)
+        step = gwwrapup.clip_to(" ".join(found.group(1).split()), BANNER_NEXT_CAP)
+        if step[-1:] not in ".!?:\u2026":  # the next sentence follows on the same line
+            step += "."
+        banner = "whatsnext: resume note loaded. Next: %s Type `what's next?` for details." % step
     else:
         banner = "whatsnext: resume note loaded. Type `what's next?` to see where you left off."
     out = {"systemMessage": banner, "hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext": text}}

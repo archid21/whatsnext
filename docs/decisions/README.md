@@ -42,3 +42,4 @@ Dates are UTC. This list is the current set of decisions for whatsnext. Earlier 
 | 0036 | 2026-11-21 | A settled list: choices already made, copied from the handoff by code, so later sessions do not reopen them | accepted | [ADR-0036](ADR-0036-settled-list.md) |
 | 0037 | 2026-12-04 | An approvals block in the handoff note: what the agent may do, must ask about and must never do, as links to where the rule lives | accepted | [ADR-0037](ADR-0037-approvals-block.md) |
 | 0038 | 2026-12-04 | A not-checked list and a trust order at the end of the handoff note's State section | accepted | [ADR-0038](ADR-0038-not-checked-and-trust-order.md) |
+| 0039 | 2026-12-23T07:58Z | The plan pane groups items by what can be done next, and its buttons say the words for the person | proposed | [ADR-0039](ADR-0039-plan-pane-actions.md) |

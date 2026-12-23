@@ -34,6 +34,7 @@ Current release: 0.8.1
 | Checkpoints and rollback | `plan start` saves the start commit; `plan rollback <id>` resets or reverts after asking and never drops uncommitted work. | An item that went wrong is undone exactly and safely, in any agent. | 0.5 |
 | Run ready items in parallel | One session per ready item, each claimed first and in its own worktree, up to `plan.fanOutCap` (default 4). Codex gets a numbered list of commands instead. See ADR-0032. | Several ready items move at once without two agents taking one item. | 0.7 |
 | Plan side panel | Claude Code only. A pane beside the chat shows open items, the active item and claims; `status --json` adds `open` and `claims`. See ADR-0033. | Who has what is always visible. | 0.7 |
+| Plan pane actions | Claude Code only. The pane shows the active item with a step progress bar and its next step, groups the rest as Ready, To review, Blocked and Later, and has buttons for Verify and mark done, Start and Wrap up. A button submits the same words you would type. See ADR-0039. | See what to do next and do it with one press. | Unreleased |
 
 ## Check off
 

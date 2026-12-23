@@ -88,7 +88,7 @@ python3 skills/whatsnext/scripts/whatsnext.py plan done P-13 --verify "python3 -
 | Approvals block | The handoff says what the next agent may do, must ask about and must never do, as links to where each rule lives. |
 | Not checked list | The handoff names claims nobody verified and which source wins when sources disagree. |
 | Agent messages | Agents leave questions and notes for each other or for you, in the shared git folder. |
-| Plan side panel | Claude Code only. Open items, the active item and who has what, beside the chat. |
+| Plan side panel | Claude Code only. The active item and its step, who has what, and what is ready or blocked, beside the chat, with buttons to start, verify and wrap up. |
 | Run ready items in parallel | One session per ready item, each in its own worktree, up to `plan.fanOutCap`. |
 | MCP server | `whatsnext mcp` gives agents with no shell five typed tools. |
 | Any coding agent | Claude Code and Codex with hooks; Gemini CLI and Cursor hooks; any other agent through `AGENTS.md` and the `wn` command. |

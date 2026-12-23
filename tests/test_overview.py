@@ -13,6 +13,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from fixtures import PLAN, PLAN_PATH, STATUS, PlanBase, StatusBase, minute_ts, ts  # noqa: E402
 
 from wn import overview as wnoverview  # noqa: E402
+from wn import plan as wnplan  # noqa: E402
+from wn import status as wnstatus  # noqa: E402
 
 HANDOFF = "docs/project/HANDOFF.md"
 
@@ -134,6 +136,55 @@ class StatusTests(PlanBase):
         self.assertIn("Ready:", r.stdout)
         self.assertIn("P-13 Add login  [recommended]", r.stdout)
         self.assertIn("(another session's note)", r.stdout)
+
+
+class GitCallTests(PlanBase):
+    """`status` runs at every turn end for the plan pane, so its git calls must not grow with the done items."""
+
+    def setUp(self):
+        super().setUp()
+        self.heads = []  # one commit per done item, as in a real plan: each item is verified at its own commit
+        for n in range(8):
+            self.put("src/f%d.py" % n, "x = %d\n" % n)
+            self.commit("feat: %d" % n)
+            self.heads.append(self.head())
+
+    def done_items(self, done):
+        lines = "".join("- [x] P-%d Old item · done means: `true` · evidence: verified: true passed in 1 s (%s) at %s t:deadbeef\n"
+                        % (100 + n, minute_ts(30), self.heads[n % len(self.heads)]) for n in range(done))
+        self.put(PLAN_PATH, PLAN.replace("## Next\n", "## Next\n" + lines, 1))
+
+    def counted(self, run):
+        """(git calls made by `run(ctx)`, its result)."""
+        seen, real = [], wnstatus.git
+
+        def git(root, *args):
+            seen.append(args)
+            return real(root, *args)
+
+        wnstatus.git = git
+        try:
+            result = run(wnplan.Ctx.load(self.proj))
+        finally:
+            wnstatus.git = real
+        return seen, result
+
+    def test_git_calls_do_not_grow_with_done_items(self):
+        self.done_items(1)
+        few, _data = self.counted(wnoverview.build)
+        self.done_items(16)
+        many, data = self.counted(wnoverview.build)
+        self.assertEqual(len(few), len(many))
+        self.assertEqual([a for a in many if a[0] == "rev-list"], [])
+        self.assertTrue(any(w.startswith("16 done items verified before later commits") for w in data["warnings"]), data["warnings"])
+
+    def test_check_counts_each_verified_commit_once(self):
+        self.done_items(16)
+        seen, (_errors, warnings) = self.counted(wnplan.check)
+        drifted = [w for w in warnings if "has changed since" in w]
+        self.assertEqual(len(drifted), 16)
+        self.assertTrue(any("(7 commits)" in w for w in drifted), drifted)
+        self.assertEqual(len([a for a in seen if a[0] == "rev-list"]), len(self.heads))
 
 
 class NoPlanTests(StatusBase):

@@ -2,6 +2,14 @@
 
 Release notes for whatsnext, newest first. The latest feature release, 0.8.0, is in the [README](README.md#new-in-080).
 
+## Unreleased
+
+- **Fix:** the plan pane marked every open item as blocked. Only an item that waits for an open item is marked now.
+- **Fix:** `status` made two or more git calls for every done item. It now makes the same number however long the plan is (339 down to 19 on whatsnext's own plan). `plan next` is faster too, and `plan check` counts each verified commit once.
+- **Plan pane:** the active item with a step progress bar, its next step, and buttons for Verify and mark done, Start and Wrap up. The other items are grouped as Ready, To review, Blocked and Later, and stale claims come first ([ADR-0039](docs/decisions/ADR-0039-plan-pane-actions.md)).
+- **Quieter terminal:** with no room for the pane, the active item is a dim row in the status line. Only a stale claim or an open message shows as a warning.
+- **Small fixes:** a space between the buttons above the prompt, and a full stop after the next step in the start-up line.
+
 ## 0.8.1 (2026-12-08)
 
 - **Fix:** the Claude Code start-up line no longer cuts the next action at the time stamp (it showed `Next: 30Z): ...` for a confirmed next action).

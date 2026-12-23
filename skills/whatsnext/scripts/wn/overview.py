@@ -51,7 +51,7 @@ def build(ctx, session=None, limit=READY_LIMIT):
     out = {"current": None, "ready": [], "recommended": None, "message": "", "handoff": None,
            "warnings": [], "errors": [], "open": [], "claims": [], "messages": []}
     if ctx.has_plan():
-        views = ctx.views()
+        views = ctx.views(count_commits=False)  # the status folds the drift warnings: no commit count, so no git call per item
         out["open"] = [v for v in views if v.get("status") != "done"]  # ADR-0033: every open item, plan order
         out["claims"] = [claim_entry(v) for v in out["open"] if v.get("claim")]
         current = gwplan.current_work(ctx, views)
@@ -62,7 +62,7 @@ def build(ctx, session=None, limit=READY_LIMIT):
         if not current and not ready:
             out["message"] = gwplan.waiting_text(views, ctx.items())
         out["handoff"] = gwplan.handoff_block(ctx, views, out["recommended"])
-        out["errors"], warnings = gwplan.check(ctx)
+        out["errors"], warnings = gwplan.check(ctx, count_commits=False)
         out["warnings"].extend(fold_drift(warnings))
     else:
         out["message"] = gwplan.no_plan(ctx)
