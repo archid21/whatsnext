@@ -1,7 +1,7 @@
 # ADR-0040: The skill is one short file, with reference files read on demand
 
 - **Date:** 2026-12-23T08:21Z
-- **Status:** proposed
+- **Status:** accepted (user), 2026-12-23
 
 ## Context
 
