@@ -12,6 +12,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from fixtures import PLAN, PLAN_PATH, STATUS, PlanBase, StatusBase, minute_ts, ts  # noqa: E402
 
+from wn import message as wnmessage  # noqa: E402
 from wn import overview as wnoverview  # noqa: E402
 from wn import plan as wnplan  # noqa: E402
 from wn import status as wnstatus  # noqa: E402
@@ -49,6 +50,17 @@ class StatusTests(PlanBase):
         self.assertEqual([c["id"] for c in data["claims"]], ["P-14"])
         self.assertEqual(data["claims"][0]["agent"], "codex")
         self.assertEqual(data["claims"][0]["branch"], self.branch())
+
+    def test_an_open_message_to_the_user_is_listed_until_it_is_closed(self):  # ADR-0034
+        sent = wnmessage.write(self.proj, "user", "question", "Which name?", agent="codex", item="P-88")
+        wnmessage.write(self.proj, "P-88", "question", "for another item")
+        wnmessage.write(self.proj, "agent:other", "question", "for another agent")
+        for session in ("s1", "s2"):
+            listed = self.status("--session", session)["messages"]
+            self.assertEqual([(m["id"], m["to"]) for m in listed], [(sent["id"], "user")])
+            self.assertNotIn("text", listed[0])  # read with `message list`, which has the warning
+        wnmessage.write(self.proj, "P-88", "note", "Closed.", in_reply_to=sent["id"])
+        self.assertEqual(self.status()["messages"], [])
 
     def test_no_current_item_lists_ready_items_and_recommends_the_first(self):
         data = self.status()
