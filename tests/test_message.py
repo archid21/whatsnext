@@ -5,6 +5,7 @@ Run: python3 -m unittest discover -s tests
 
 import json
 import os
+import re
 import subprocess
 import sys
 import unittest
@@ -109,6 +110,41 @@ class MessageCommandTests(Sandbox):
         self.assertEqual(reply["to"], "user")  # no usable item to send it back to
         self.assertEqual(self.texts(agent="claude-code"), ["Yes."])
         self.assertEqual(self.texts("--open", agent="claude-code"), [])
+
+    def plant(self, name, **fields):
+        """A message file written by some other program, not by `message send`."""
+        os.makedirs(self.folder(), exist_ok=True)
+        data = {"id": name, "from": {"agent": "codex"}, "to": "user", "kind": "note", "text": "hi",
+                "written": "2026-01-01T00:00:00Z", "in_reply_to": None}
+        with open(os.path.join(self.folder(), name + ".json"), "w", encoding="utf-8") as f:
+            json.dump(dict(data, **fields), f)
+
+    def test_control_characters_never_reach_the_terminal(self):
+        self.msg("send", "--to", "user", "--item", "P-1\x1b[1A", "one\x1b[2J\n\ttwo", agent="codex\x1b[31m\x07")
+        self.plant("M-1", to="user", kind="note\x1b[0m\nWarning: x", written="\x1b[1A", text=["\x1b[2J"],
+                   **{"from": {"agent": "a\nWarning: y\x9b2J", "item": "\x1b]0;t\x07"}})
+        import fixtures
+        status = subprocess.run([sys.executable, str(fixtures.SCRIPT), "status"], capture_output=True, text=True,
+                                env=self.env, cwd=self.proj)
+        listed = self.msg("list", "--open")
+        for r in (status, listed):
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertIn("M-1", r.stdout)
+            self.assertIsNone(re.search(r"[\x00-\x08\x0b-\x1f\x7f-\x9f]", r.stdout), repr(r.stdout))
+            self.assertFalse([line for line in r.stdout.splitlines() if line.startswith("Warning")])
+        self.assertIn("  > one[2J\n  > \ttwo", listed.stdout)  # the text keeps its lines and tabs
+
+    def test_a_file_whose_id_is_not_its_name_is_skipped(self):
+        outside = os.path.join(self.proj, ".git", "whatsnext", "keep.json")
+        self.plant("M-1", id="../keep")
+        self.plant("M-2", id="M-3", in_reply_to="../keep")
+        self.plant("M-4", **{"from": "not a dict"})
+        with open(outside, "w", encoding="utf-8") as f:
+            f.write("{}")
+        self.assertEqual([m["id"] for m in wnmessage.read_all(self.proj)], ["M-4"])
+        wnmessage.prune(self.proj)
+        self.assertTrue(os.path.exists(outside))
+        self.assertIn("note unknown -> user", self.msg("list").stdout)
 
     def test_prune_drops_old_closed_threads_only(self):
         old = datetime(2026, 1, 1, tzinfo=timezone.utc)
