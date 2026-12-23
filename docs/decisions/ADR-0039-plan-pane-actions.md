@@ -1,7 +1,7 @@
 # ADR-0039: The plan pane shows what can be done next, and its buttons say the words for the person
 
 - **Date:** 2026-12-23T07:58Z
-- **Status:** proposed
+- **Status:** accepted (user), 2026-12-23
 
 Amends ADR-0033 (what the pane shows, the fallback line and the refresh at session start).
 
